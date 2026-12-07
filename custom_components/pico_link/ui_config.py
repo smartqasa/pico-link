@@ -13,6 +13,7 @@ from .config import (
     PicoConfig,
     _detect_pico_type,
     _expand_action_placeholders,
+    _is_lutron_device,
     parse_pico_config,
 )
 from .const import DOMAIN_ENTITY_FIELDS, VALID_PICO_TYPES
@@ -56,8 +57,7 @@ def entry_config(entry) -> dict[str, Any]:
 def remote_type(hass, raw) -> str:
     """UI selections must identify a registered Lutron device."""
     device = dr.async_get(hass).async_get(raw.get("device_id", ""))
-    lutron = {e.entry_id for e in hass.config_entries.async_entries("lutron_caseta")}
-    if device is None or not device.config_entries.intersection(lutron):
+    if device is None or not _is_lutron_device(hass, device):
         raise ValueError("Choose a device from the Lutron Caséta integration.")
     explicit = raw.get("type")
     if explicit is not None:

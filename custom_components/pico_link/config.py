@@ -205,6 +205,24 @@ def lookup_device_id(
     return None
 
 
+def _is_lutron_device(hass: HomeAssistant, device: dr.DeviceEntry) -> bool:
+    """Check Lutron ownership on both device registry APIs."""
+    lutron_entries = {
+        entry.entry_id for entry in hass.config_entries.async_entries("lutron_caseta")
+    }
+    if not hasattr(device, "config_entry_id"):
+        return not lutron_entries.isdisjoint(device.config_entries)
+    if device.config_entry_id in lutron_entries:
+        return True
+
+    # A saved ID can refer to a device split across integrations by Core.
+    registry = dr.async_get(hass)
+    return any(
+        split.config_entry_id in lutron_entries
+        for split in registry.async_get_devices_for_composite_device_id(device.id)
+    )
+
+
 def _detect_pico_type(hass: HomeAssistant, device_id: str) -> str:
     """Read a supported Lutron type from the local registry during setup only."""
     device = dr.async_get(hass).async_get(device_id)
@@ -215,10 +233,7 @@ def _detect_pico_type(hass: HomeAssistant, device_id: str) -> str:
             f"Cannot detect Pico type for {device_id}: no device registry entry. {hint}"
         )
 
-    lutron_entries = {
-        entry.entry_id for entry in hass.config_entries.async_entries("lutron_caseta")
-    }
-    if not device.config_entries.intersection(lutron_entries):
+    if not _is_lutron_device(hass, device):
         raise ValueError(
             f"Cannot detect Pico type for {device_id}: device is not registered "
             f"with the Lutron Caseta integration. {hint}"
