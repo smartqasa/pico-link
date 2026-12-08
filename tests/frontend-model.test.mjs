@@ -149,13 +149,19 @@ test("two-group Pico actions use independent buttons and explicit targets", () =
 
 test("two-group light assignments stay separate and clear on layout changes", () => {
   const raw = { lights: ["light.inherited"] };
-  setGroupLights(raw, { group_1_light: "light.hall", group_2_light: "light.desk" });
+  setGroupLights(raw, {
+    group_1_light: "light.hall",
+    group_1_light_on_pct: 45,
+    group_2_light: "light.desk",
+    group_2_light_on_pct: 72,
+  });
   updateLayoutAssignments(raw, "4B2G");
 
   assert.deepEqual(raw.lights, []);
   assert.deepEqual(groupTapTarget(raw, "group_1_button_1"), {
     entityId: "light.hall",
     state: "on",
+    brightnessPct: 45,
   });
   assert.deepEqual(groupTapTarget(raw, "group_1_button_2"), {
     entityId: "light.hall",
@@ -164,6 +170,7 @@ test("two-group light assignments stay separate and clear on layout changes", ()
   assert.deepEqual(groupTapTarget(raw, "group_2_button_1"), {
     entityId: "light.desk",
     state: "on",
+    brightnessPct: 72,
   });
   assert.deepEqual(groupTapTarget(raw, "group_2_button_2"), {
     entityId: "light.desk",
@@ -171,13 +178,20 @@ test("two-group light assignments stay separate and clear on layout changes", ()
   });
   assert.equal(groupTapTarget(raw, "on"), undefined);
 
-  setGroupLights(raw, { group_2_light: "light.desk" });
+  setGroupLights(raw, {
+    group_1_light_on_pct: 45,
+    group_2_light: "light.desk",
+    group_2_light_on_pct: "",
+  });
   assert.equal(groupTapTarget(raw, "group_1_button_1"), undefined);
-  assert.equal(raw.group_2_light, "light.desk");
+  assert.equal(raw.group_1_light_on_pct, 45);
+  assert.equal("group_2_light_on_pct" in raw, false);
+  assert.equal(groupTapTarget(raw, "group_2_button_1").brightnessPct, 100);
 
   updateLayoutAssignments(raw, "2B");
   assert.equal(groupTapTarget(raw, "group_2_button_1"), undefined);
   assert.equal("group_1_light" in raw || "group_2_light" in raw, false);
+  assert.equal("group_1_light_on_pct" in raw || "group_2_light_on_pct" in raw, false);
 });
 
 test("legacy Stop alias is preserved until that gesture changes", () => {

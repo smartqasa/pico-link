@@ -62,10 +62,12 @@
       },
       "group_lights": {
         "title": "Group lights",
-        "description": "Choose a light for either group. Taps on that group's On and Off buttons control the assigned light unless you customize the tap.",
+        "description": "Choose a light for either group. Taps use the assigned light unless you customize the tap. A blank percentage uses 100%.",
         "data": {
           "group_1_light": "Group 1 light",
-          "group_2_light": "Group 2 light"
+          "group_1_light_on_pct": "Group 1 light on percentage",
+          "group_2_light": "Group 2 light",
+          "group_2_light_on_pct": "Group 2 light on percentage"
         }
       },
       "assignment": {
@@ -271,10 +273,12 @@
       },
       "group_lights": {
         "title": "Group lights",
-        "description": "Choose a light for either group. Taps on that group's On and Off buttons control the assigned light unless you customize the tap.",
+        "description": "Choose a light for either group. Taps use the assigned light unless you customize the tap. A blank percentage uses 100%.",
         "data": {
           "group_1_light": "Group 1 light",
-          "group_2_light": "Group 2 light"
+          "group_1_light_on_pct": "Group 1 light on percentage",
+          "group_2_light": "Group 2 light",
+          "group_2_light_on_pct": "Group 2 light on percentage"
         }
       },
       "assignment": {

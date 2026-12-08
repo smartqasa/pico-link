@@ -8,6 +8,7 @@ const {
   clone,
   FIELDS,
   GROUP_LIGHT_FIELDS,
+  GROUP_LIGHT_ON_PCT_FIELDS,
   BUTTONS,
   PER_BUTTON_PICO_TYPES,
   LABELS,
@@ -587,7 +588,10 @@ class PicoLinkPanel extends HTMLElement {
         const light =
           this.hass.states[nativeTap.entityId]?.attributes?.friendly_name ||
           nativeTap.entityId;
-        text = `Turns ${light} ${nativeTap.state === "on" ? "on at 100%" : "off"}.`;
+        text =
+          nativeTap.state === "on"
+            ? `Turns ${light} on at ${nativeTap.brightnessPct}%.`
+            : `Turns ${light} off.`;
       } else
         text = perButton
           ? "This gesture has no assigned action."
@@ -849,19 +853,30 @@ class PicoLinkPanel extends HTMLElement {
     );
   }
   _groupLightPickers(host, raw) {
-    host.innerHTML = '<h3>Group lights</h3><p class="hint">Choose a light for either group. Taps use the assigned light unless you customize the tap.</p><div class="group-light-fields"></div>';
+    host.innerHTML = '<h3>Group lights</h3><p class="hint">Choose a light for either group. Taps use the assigned light unless you customize the tap. A blank percentage uses 100%.</p><div class="group-light-fields"></div>';
     const entity = { domain: "light", multiple: false };
     const placeholder = this._state.light_placeholder?.entity_id;
     if (placeholder) entity.exclude_entities = [placeholder];
+    const [min, max, , unit] = this._state.numbers.light_on_pct;
+    const number = { min, max, step: 1, mode: "box", unit_of_measurement: unit };
+    const fields = GROUP_LIGHT_FIELDS.flatMap((name, index) => [
+      { name, selector: { entity } },
+      { name: GROUP_LIGHT_ON_PCT_FIELDS[index], selector: { number } },
+    ]);
     this._form(
       host.querySelector(".group-light-fields"),
-      GROUP_LIGHT_FIELDS.map((name) => ({ name, selector: { entity } })),
-      Object.fromEntries(GROUP_LIGHT_FIELDS.map((field) => [field, raw[field]])),
+      fields,
+      Object.fromEntries(fields.map(({ name }) => [name, raw[name]])),
       (data) => {
         setGroupLights(raw, data);
         this._changed();
       },
-      { group_1_light: "Group 1 light", group_2_light: "Group 2 light" },
+      {
+        group_1_light: "Group 1 light",
+        group_1_light_on_pct: "Group 1 light on percentage",
+        group_2_light: "Group 2 light",
+        group_2_light_on_pct: "Group 2 light on percentage",
+      },
     );
   }
   _entityPicker(host, raw, domain, value) {

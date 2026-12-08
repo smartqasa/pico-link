@@ -586,7 +586,15 @@ async def test_two_group_lights_can_be_saved_and_cleared(
     result = await advance(hass, result, menu="add")
     result = await advance(hass, result, {"device_id": device.id, "type": "automatic"})
     assert result["step_id"] == "group_lights"
-    result = await advance(hass, result, {"group_1_light": "light.kitchen"})
+    result = await advance(
+        hass,
+        result,
+        {
+            "group_1_light": "light.kitchen",
+            "group_1_light_on_pct": 42,
+            "group_2_light_on_pct": 100,
+        },
+    )
     result = await advance(hass, result, menu="done")
     result = await advance(hass, result, menu="save")
     result = await advance(hass, result)
@@ -596,12 +604,19 @@ async def test_two_group_lights_can_be_saved_and_cleared(
     await hass.async_block_till_done()
     saved = entry.data["devices"][0]
     assert saved["group_1_light"] == "light.kitchen"
+    assert saved["group_1_light_on_pct"] == 42
     assert "group_2_light" not in saved
+    assert saved["group_2_light_on_pct"] == 100
 
     result = await hass.config_entries.options.async_init(entry.entry_id)
     result = await advance(hass, result, options=True, menu="pico_0")
     result = await advance(hass, result, options=True, menu="group_lights")
-    result = await advance(hass, result, {"group_2_light": "light.desk"}, options=True)
+    result = await advance(
+        hass,
+        result,
+        {"group_1_light_on_pct": 42, "group_2_light": "light.desk"},
+        options=True,
+    )
     result = await advance(hass, result, options=True, menu="done")
     result = await advance(hass, result, options=True, menu="save")
     await advance(hass, result, options=True)
@@ -609,7 +624,9 @@ async def test_two_group_lights_can_be_saved_and_cleared(
 
     saved = entry.options["devices"][0]
     assert "group_1_light" not in saved
+    assert saved["group_1_light_on_pct"] == 42
     assert saved["group_2_light"] == "light.desk"
+    assert "group_2_light_on_pct" not in saved
 
 
 @pytest.mark.parametrize("mode", ["single", "restart", "queued", "parallel"])

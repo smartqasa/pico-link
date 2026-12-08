@@ -17,6 +17,7 @@ from .const import (
     DOMAIN,
     DOMAIN_ENTITY_FIELDS,
     GROUP_LIGHT_FIELDS,
+    GROUP_LIGHT_ON_PCT_FIELDS,
     PER_BUTTON_PICO_TYPES,
 )
 from .placeholder import placeholder_entity_id
@@ -295,7 +296,7 @@ class Editor:
                 errors["base"] = "invalid_config"
             else:
                 if kind != "4B2G":
-                    for field in GROUP_LIGHT_FIELDS:
+                    for field in (*GROUP_LIGHT_FIELDS, *GROUP_LIGHT_ON_PCT_FIELDS):
                         candidate.pop(field, None)
                 if kind in PER_BUTTON_PICO_TYPES:
                     candidate.update(
@@ -341,18 +342,34 @@ class Editor:
                     self._remote[field] = value
                 else:
                     self._remote.pop(field, None)
+            for field in GROUP_LIGHT_ON_PCT_FIELDS:
+                self._remote.pop(field, None)
+                if field in user_input:
+                    self._remote[field] = int(user_input[field])
             return await self.async_step_remote()
 
         entity_filter = {"domain": "light"}
         if placeholder := placeholder_entity_id(self.hass):
             entity_filter["exclude_entities"] = [placeholder]
-        return self._form(
-            "group_lights",
+        minimum, maximum, _, unit = NUMBERS["light_on_pct"]
+        pct_selector = selector.NumberSelector(
             {
-                suggested(field, self._remote): selector.EntitySelector(entity_filter)
-                for field in GROUP_LIGHT_FIELDS
-            },
+                "min": minimum,
+                "max": maximum,
+                "step": 1,
+                "mode": "box",
+                "unit_of_measurement": unit,
+            }
         )
+        fields = {}
+        for light, pct in zip(
+            GROUP_LIGHT_FIELDS, GROUP_LIGHT_ON_PCT_FIELDS, strict=True
+        ):
+            fields[suggested(light, self._remote)] = selector.EntitySelector(
+                entity_filter
+            )
+            fields[suggested(pct, self._remote)] = pct_selector
+        return self._form("group_lights", fields)
 
     async def async_step_entities(self, user_input=None):
         domain = self._selected_domain

@@ -22,6 +22,10 @@ export const BUTTONS = {
 };
 export const PER_BUTTON_PICO_TYPES = new Set(["4B", "4B2G"]);
 export const GROUP_LIGHT_FIELDS = ["group_1_light", "group_2_light"];
+export const GROUP_LIGHT_ON_PCT_FIELDS = [
+  "group_1_light_on_pct",
+  "group_2_light_on_pct",
+];
 export const LABELS = {
   on: "On",
   off: "Off",
@@ -124,21 +128,35 @@ export function assignEntities(raw, domain, entities) {
   raw[FIELDS[domain]] = clone(entities);
 }
 export function setGroupLights(raw, values) {
-  for (const field of GROUP_LIGHT_FIELDS) {
-    if (values[field]) raw[field] = values[field];
-    else delete raw[field];
+  for (const field of [...GROUP_LIGHT_FIELDS, ...GROUP_LIGHT_ON_PCT_FIELDS]) {
+    const value = values[field];
+    if (value === undefined || value === null || value === "") delete raw[field];
+    else raw[field] = value;
   }
 }
 export function updateLayoutAssignments(raw, type) {
   if (PER_BUTTON_PICO_TYPES.has(type)) clearEntityAssignments(raw);
   if (type && type !== "4B2G") setGroupLights(raw, {});
 }
+function lightOnPct(value) {
+  let integer = 0;
+  if (typeof value === "number") {
+    integer = Math.trunc(value);
+  } else if (typeof value === "string" && /^[+-]?\d(?:_?\d)*$/.test(value.trim())) {
+    integer = Number(value.replaceAll("_", ""));
+  }
+  return Math.min(100, Math.max(1, integer || 100));
+}
 export function groupTapTarget(raw, button) {
   const index = BUTTONS["4B2G"].indexOf(button);
   if (index < 0) return undefined;
   // The two adjacent buttons for each group control the same light.
-  const entityId = raw[GROUP_LIGHT_FIELDS[Math.floor(index / 2)]];
-  if (entityId) return { entityId, state: index % 2 === 0 ? "on" : "off" };
+  const group = Math.floor(index / 2);
+  const entityId = raw[GROUP_LIGHT_FIELDS[group]];
+  if (!entityId) return undefined;
+  if (index % 2 !== 0) return { entityId, state: "off" };
+  const brightnessPct = lightOnPct(raw[GROUP_LIGHT_ON_PCT_FIELDS[group]]);
+  return { entityId, state: "on", brightnessPct };
 }
 export function deviceMeta(raw, catalog) {
   const device = catalog.find((d) => d.id === raw.device_id);

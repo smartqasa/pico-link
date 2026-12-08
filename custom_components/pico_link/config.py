@@ -14,6 +14,7 @@ from homeassistant.helpers import device_registry as dr
 from .color_cycle import CYCLE_ACTION, resolve_palettes
 from .const import (
     GROUP_LIGHT_FIELDS,
+    GROUP_LIGHT_ON_PCT_FIELDS,
     PER_BUTTON_PICO_TYPES,
     PICO_TYPE_MAP,
     TWO_GROUP_PICO_BUTTONS,
@@ -111,9 +112,11 @@ class PicoConfig:
     color_cycle_gestures: set[str] = field(default_factory=set)
     color_palettes: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
 
-    # Independent native targets for the two-group Pico.
+    # Independent targets and turn-on levels for the two-group Pico.
     group_1_light: str | None = None
     group_2_light: str | None = None
+    group_1_light_on_pct: int = 100
+    group_2_light_on_pct: int = 100
 
     def validate(self) -> None:
         """Validate the normalized Pico configuration."""
@@ -729,10 +732,9 @@ def parse_pico_config(
             raise ValueError("'type' must be a non-empty string.")
         device_type = raw_type.strip().upper()
 
-    if any(field in defaults for field in GROUP_LIGHT_FIELDS):
-        raise ValueError(
-            "'group_1_light' and 'group_2_light' must be defined per Pico."
-        )
+    for key in (*GROUP_LIGHT_FIELDS, *GROUP_LIGHT_ON_PCT_FIELDS):
+        if key in defaults:
+            raise ValueError(f"'{key}' must be defined per Pico.")
 
     # Stop gesture defaults, including the legacy tap name, require an opt-in.
     # Device-level keys still go through model and action validation below.
@@ -750,6 +752,11 @@ def parse_pico_config(
 
     if device_type is None:
         device_type = _detect_pico_type(hass, device_id)
+
+    if device_type != "4B2G":
+        for key in GROUP_LIGHT_ON_PCT_FIELDS:
+            if key in device_raw:
+                raise ValueError(f"'{key}' is only valid for 4B2G Picos.")
 
     mode = merged.get("mode", "single")
     if mode not in ("single", "restart", "queued", "parallel"):
@@ -1059,6 +1066,12 @@ def parse_pico_config(
         ),
         group_2_light=_normalize_group_light(
             device_raw.get("group_2_light"), key="group_2_light"
+        ),
+        group_1_light_on_pct=_normalize_int(
+            device_raw.get("group_1_light_on_pct"), default=100, min_val=1, max_val=100
+        ),
+        group_2_light_on_pct=_normalize_int(
+            device_raw.get("group_2_light_on_pct"), default=100, min_val=1, max_val=100
         ),
     )
 
