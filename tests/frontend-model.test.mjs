@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   BUTTONS,
+  LABELS,
+  PER_BUTTON_PICO_TYPES,
   TYPES,
   deviceMeta,
   gestureValue,
@@ -121,6 +123,25 @@ test("2BRL uses its detected layout and keeps explicit layout precedence", () =>
     listRows({ devices: [raw] }, catalog, "2brl")[0].name,
     "Hall Pico",
   );
+});
+
+test("two-group Pico actions use independent buttons and explicit targets", () => {
+  const catalog = [{ id: "two-group", name: "Hall Pico", type: "4B2G" }];
+  const raw = { device_id: "two-group" };
+  const type = deviceMeta(raw, catalog).type;
+  assert.equal(TYPES[type], "Two-Group Pico");
+  assert.equal(PER_BUTTON_PICO_TYPES.has(type), true);
+  assert.deepEqual(
+    BUTTONS[type].map((button) => LABELS[button]),
+    ["Group 1 On", "Group 1 Off", "Group 2 On", "Group 2 Off"],
+  );
+  const groupOne = [{ action: "light.turn_on", target: { entity_id: "light.hall" } }];
+  const groupTwo = [{ action: "light.turn_off", target: { entity_id: "light.desk" } }];
+  setGesture(raw, "group_1_button_1_tap", groupOne);
+  setGesture(raw, "group_2_button_2_double_tap", groupTwo);
+  assert.deepEqual(gestureValue(raw, "group_1_button_1_tap"), groupOne);
+  assert.deepEqual(gestureValue(raw, "group_2_button_2_double_tap"), groupTwo);
+  assert.equal(gestureValue(raw, "group_2_button_2_tap"), undefined);
 });
 
 test("legacy Stop alias is preserved until that gesture changes", () => {

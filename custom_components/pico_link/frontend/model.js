@@ -13,7 +13,14 @@ export const BUTTONS = {
   "2BRL": ["on", "raise", "lower", "off"],
   "3BRL": ["on", "raise", "stop", "lower", "off"],
   "4B": ["button_1", "button_2", "button_3", "off"],
+  "4B2G": [
+    "group_1_button_1",
+    "group_1_button_2",
+    "group_2_button_1",
+    "group_2_button_2",
+  ],
 };
+export const PER_BUTTON_PICO_TYPES = new Set(["4B", "4B2G"]);
 export const LABELS = {
   on: "On",
   off: "Off",
@@ -23,6 +30,10 @@ export const LABELS = {
   button_1: "Button 1",
   button_2: "Button 2",
   button_3: "Button 3",
+  group_1_button_1: "Group 1 On",
+  group_1_button_2: "Group 1 Off",
+  group_2_button_1: "Group 2 On",
+  group_2_button_2: "Group 2 Off",
   tap: "Tap",
   hold: "Hold",
   double_tap: "Double tap",
@@ -38,6 +49,7 @@ export const TYPES = {
   "2BRL": "Four-button Raise/Lower Pico",
   "3BRL": "Five-button Pico",
   "4B": "Scene Pico",
+  "4B2G": "Two-Group Pico",
 };
 
 export function gestureValue(raw, key) {
@@ -103,8 +115,11 @@ export function assignment(raw, defaults = {}) {
     "light"
   );
 }
-export function assignEntities(raw, domain, entities) {
+export function clearEntityAssignments(raw) {
   for (const field of Object.values(FIELDS)) raw[field] = [];
+}
+export function assignEntities(raw, domain, entities) {
+  clearEntityAssignments(raw);
   raw[FIELDS[domain]] = clone(entities);
 }
 export function deviceMeta(raw, catalog) {

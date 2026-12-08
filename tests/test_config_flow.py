@@ -549,6 +549,32 @@ async def test_add_scene_pico_requires_actions_and_rejects_duplicate(
     assert result["errors"]["base"] == "invalid_config"
 
 
+async def test_add_two_group_pico_saves_custom_gesture(
+    hass, registry_pico, register_pico
+):
+    device = register_pico(model="PJ2-4B-GWH-L21 (Pico4Button)")
+    result = await begin(hass)
+    result = await advance(hass, result, menu="add")
+    result = await advance(hass, result, {"device_id": device.id, "type": "4B2G"})
+    assert result["step_id"] == "remote"
+    assert "assignment" not in result["menu_options"]
+    result = await advance(hass, result, menu="button")
+    result = await advance(
+        hass, result, {"button": "group_2_button_2", "gesture": "double_tap"}
+    )
+    assert result["description_placeholders"]["gesture"] == "Group 2 Off double tap"
+    result = await advance(hass, result, {"behavior": "custom"})
+    actions = [{"action": "light.turn_off", "target": {"entity_id": "light.desk"}}]
+    result = await advance(hass, result, {"actions": actions})
+    result = await advance(hass, result, menu="done")
+    result = await advance(hass, result, menu="save")
+    result = await advance(hass, result)
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    saved = result["result"].data["devices"][0]
+    assert saved["type"] == "4B2G"
+    assert saved["group_2_button_2_double_tap"] == actions
+
+
 @pytest.mark.parametrize("mode", ["single", "restart", "queued", "parallel"])
 async def test_ui_run_policy_default_and_override(
     hass, registry_pico, register_pico, mode
