@@ -710,8 +710,9 @@ nothing. See the override example and the existing `buttons` format below.
 ### Four-button two-group Picos
 
 On `4B2G`, the buttons from top to bottom are **Group 1 On**, **Group 1 Off**,
-**Group 2 On**, and **Group 2 Off**. Each button runs its configured actions,
-using the targets you set in those actions.
+**Group 2 On**, and **Group 2 Off**. All four buttons are unassigned by default.
+An unassigned button does nothing in Pico Link. To control a group, assign on
+and off actions to that pair and choose the targets in each action.
 
 ## Button action overrides
 
