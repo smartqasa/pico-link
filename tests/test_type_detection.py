@@ -1,6 +1,7 @@
 """Optional Pico types resolved from HA's registry before button handling."""
 
 from copy import deepcopy
+from types import SimpleNamespace
 
 import pytest
 from homeassistant.helpers import device_registry as dr
@@ -82,6 +83,30 @@ async def test_matching_model_from_another_integration_is_not_detected(
     device = register_pico(model="Pico2Button", domain="test")
     with pytest.raises(ValueError, match="not registered with the Lutron Caseta"):
         parse_pico_config(hass, {}, {"device_id": device.id, "lights": "light.test"})
+
+
+async def test_detection_checks_lutron_split_for_saved_composite_device(
+    hass, register_pico, monkeypatch
+):
+    register_pico(model="Pico2Button")
+    lutron_entry = hass.config_entries.async_entries("lutron_caseta")[0]
+    device = SimpleNamespace(
+        id="saved-composite-device",
+        config_entry_id="other-integration",
+        model="Pico2Button",
+    )
+    registry = SimpleNamespace(
+        async_get={device.id: device}.get,
+        async_get_devices_for_composite_device_id={
+            device.id: [SimpleNamespace(config_entry_id=lutron_entry.entry_id)]
+        }.get,
+    )
+    monkeypatch.setattr(dr, "async_get", lambda _hass: registry)
+
+    conf = parse_pico_config(
+        hass, {}, {"device_id": device.id, "lights": "light.test"}
+    )
+    assert (conf.device_id, conf.type) == (device.id, "2B")
 
 
 async def test_detection_uses_same_name_and_id_precedence(hass, register_pico):

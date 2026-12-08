@@ -127,10 +127,13 @@ class SharedUtils:
         *,
         domain: str,
         blocking: bool = False,
+        entity_id: str | None = None,
     ) -> None:
-        """Call a service for every configured entity in a domain."""
+        """Call a service for a specific entity or all assigned domain entities."""
         await self.ctrl.script_runner.async_wait_interrupted()
-        entities = self.entities_for_domain(domain)
+        entities = (
+            [entity_id] if entity_id is not None else self.entities_for_domain(domain)
+        )
 
         if not entities:
             _LOGGER.error(

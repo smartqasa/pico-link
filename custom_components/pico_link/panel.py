@@ -5,7 +5,6 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
-from collections.abc import Mapping
 from copy import deepcopy
 from pathlib import Path
 
@@ -48,13 +47,15 @@ def panel_state(hass) -> dict:
     runtime = hass.data.get(DOMAIN, {})
     yaml_mode = runtime.get("config_method") == "yaml"
     document = entry_config(entry) if entry else {"defaults": {}, "devices": []}
-    lutron = {e.entry_id for e in hass.config_entries.async_entries("lutron_caseta")}
-    devices = dr.async_get(hass).devices
+    registry = dr.async_get(hass)
+    devices = {
+        device.id: device
+        for entry in hass.config_entries.async_entries("lutron_caseta")
+        for device in dr.async_entries_for_config_entry(registry, entry.entry_id)
+    }
     areas = ar.async_get(hass)
     catalog = []
-    for device in devices.values() if isinstance(devices, Mapping) else devices:
-        if not device.config_entries.intersection(lutron):
-            continue
+    for device in devices.values():
         try:
             kind = remote_type(hass, {"device_id": device.id})
         except ERRORS:

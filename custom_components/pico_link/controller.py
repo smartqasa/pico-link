@@ -16,7 +16,15 @@ from .actions.media_player import MediaPlayerActions
 from .actions.switch import SwitchActions
 from .color_cycle import get_cycle_store
 from .config import PicoConfig
-from .const import DOMAIN, PICO_EVENT_TYPE, PICO_TYPE_MAP, SUPPORTED_BUTTONS
+from .const import (
+    DOMAIN,
+    PER_BUTTON_PICO_TYPES,
+    PICO_EVENT_TYPE,
+    PICO_TYPE_MAP,
+    SUPPORTED_BUTTONS,
+    TWO_GROUP_PICO_BUTTONS,
+    TWO_GROUP_PICO_LEGACY_BUTTONS,
+)
 from .overrides import ButtonOverrides
 
 # Profiles
@@ -25,6 +33,7 @@ from .profiles.pico_2b import Pico2Button
 from .profiles.pico_2brl import Pico2ButtonRaiseLower
 from .profiles.pico_3brl import Pico3ButtonRaiseLower
 from .profiles.pico_4b import Pico4ButtonScene
+from .profiles.pico_4b2g import Pico4ButtonTwoGroup
 from .profiles.pico_p2b import PaddleSwitchPico
 from .script_runner import PicoScriptRunner
 from .utilities import SharedUtils
@@ -40,6 +49,7 @@ BEHAVIOR_CLASSES = {
     "2BRL": Pico2ButtonRaiseLower,
     "3BRL": Pico3ButtonRaiseLower,
     "4B": Pico4ButtonScene,
+    "4B2G": Pico4ButtonTwoGroup,
 }
 
 
@@ -187,7 +197,7 @@ class PicoController:
 
             button, action = self._map_event(data)
 
-            if button is None or action is None or button not in SUPPORTED_BUTTONS:
+            if button is None or action is None:
                 return
 
             try:
@@ -226,7 +236,9 @@ class PicoController:
 
     def prepare_native(self, button: str) -> None:
         domain = self.utils.entity_domain()
-        if self.conf.type == "4B" or (button == "stop" and self.conf.middle_button):
+        if self.conf.type in PER_BUTTON_PICO_TYPES or (
+            button == "stop" and self.conf.middle_button
+        ):
             return
         if domain == "switch" and button not in {"on", "off"}:
             return
@@ -262,6 +274,8 @@ class PicoController:
             return False
 
         reported_type = PICO_TYPE_MAP.get(raw_type)
+        if raw_type == "Pico4Button" and self.conf.type == "4B2G":
+            reported_type = "4B2G"
 
         if reported_type is None:
             self._log_type_error_once(
@@ -371,7 +385,14 @@ class PicoController:
         if normalized_action not in ("press", "release"):
             return None, None
 
-        return (
-            button.lower(),
-            normalized_action,
-        )
+        normalized_button = button.lower()
+        if self.conf.type == "4B2G":
+            normalized_button = TWO_GROUP_PICO_LEGACY_BUTTONS.get(
+                normalized_button, normalized_button
+            )
+            if normalized_button not in TWO_GROUP_PICO_BUTTONS:
+                return None, None
+        elif normalized_button not in SUPPORTED_BUTTONS:
+            return None, None
+
+        return normalized_button, normalized_action

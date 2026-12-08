@@ -14,7 +14,19 @@ VALID_PICO_TYPES = {
     "2BRL",  # Four-button raise/lower (no Stop)
     "3BRL",  # Five-button raise/lower
     "4B",  # Four-button scene Pico
+    "4B2G",  # Four-button two-group Pico
 }
+
+PER_BUTTON_PICO_TYPES = frozenset({"4B", "4B2G"})
+GROUP_LIGHT_FIELDS = ("group_1_light", "group_2_light")
+GROUP_LIGHT_ON_PCT_FIELDS = ("group_1_light_on_pct", "group_2_light_on_pct")
+TWO_GROUP_PICO_LEGACY_BUTTONS = {
+    "button_1": "group_1_button_1",
+    "button_2": "group_1_button_2",
+    "button_3": "group_2_button_1",
+    "button_4": "group_2_button_2",
+}
+TWO_GROUP_PICO_BUTTONS = frozenset(TWO_GROUP_PICO_LEGACY_BUTTONS.values())
 
 # --------------------------------------------------------------------
 # MAP LUTRON RAW EVENT TYPES → OUR CONFIG TYPE CODES
@@ -28,6 +40,7 @@ PICO_TYPE_MAP = {
     "Pico2ButtonRaiseLower": "2BRL",
     "Pico3ButtonRaiseLower": "3BRL",
     "Pico4ButtonScene": "4B",
+    "Pico4Button2Group": "4B2G",
 }
 
 ON_OFF_PICO_TYPES = frozenset({"P2B", "2B"})

@@ -549,6 +549,86 @@ async def test_add_scene_pico_requires_actions_and_rejects_duplicate(
     assert result["errors"]["base"] == "invalid_config"
 
 
+async def test_add_two_group_pico_saves_custom_gesture(
+    hass, registry_pico, register_pico
+):
+    device = register_pico(model="PJ2-4B-GWH-L21 (Pico4Button)")
+    result = await begin(hass)
+    result = await advance(hass, result, menu="add")
+    result = await advance(hass, result, {"device_id": device.id, "type": "4B2G"})
+    assert result["step_id"] == "group_lights"
+    result = await advance(hass, result)
+    assert result["step_id"] == "remote"
+    assert "assignment" not in result["menu_options"]
+    assert "group_lights" in result["menu_options"]
+    result = await advance(hass, result, menu="button")
+    result = await advance(
+        hass, result, {"button": "group_2_button_2", "gesture": "double_tap"}
+    )
+    assert result["description_placeholders"]["gesture"] == "Group 2 Off double tap"
+    result = await advance(hass, result, {"behavior": "custom"})
+    actions = [{"action": "light.turn_off", "target": {"entity_id": "light.desk"}}]
+    result = await advance(hass, result, {"actions": actions})
+    result = await advance(hass, result, menu="done")
+    result = await advance(hass, result, menu="save")
+    result = await advance(hass, result)
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    saved = result["result"].data["devices"][0]
+    assert saved["type"] == "4B2G"
+    assert saved["group_2_button_2_double_tap"] == actions
+
+
+async def test_two_group_lights_can_be_saved_and_cleared(
+    hass, registry_pico, register_pico
+):
+    device = remote(register_pico, "Pico4Button2Group")
+    result = await begin(hass)
+    result = await advance(hass, result, menu="add")
+    result = await advance(hass, result, {"device_id": device.id, "type": "automatic"})
+    assert result["step_id"] == "group_lights"
+    result = await advance(
+        hass,
+        result,
+        {
+            "group_1_light": "light.kitchen",
+            "group_1_light_on_pct": 42,
+            "group_2_light_on_pct": 100,
+        },
+    )
+    result = await advance(hass, result, menu="done")
+    result = await advance(hass, result, menu="save")
+    result = await advance(hass, result)
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+
+    entry = result["result"]
+    await hass.async_block_till_done()
+    saved = entry.data["devices"][0]
+    assert saved["group_1_light"] == "light.kitchen"
+    assert saved["group_1_light_on_pct"] == 42
+    assert "group_2_light" not in saved
+    assert saved["group_2_light_on_pct"] == 100
+
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await advance(hass, result, options=True, menu="pico_0")
+    result = await advance(hass, result, options=True, menu="group_lights")
+    result = await advance(
+        hass,
+        result,
+        {"group_1_light_on_pct": 42, "group_2_light": "light.desk"},
+        options=True,
+    )
+    result = await advance(hass, result, options=True, menu="done")
+    result = await advance(hass, result, options=True, menu="save")
+    await advance(hass, result, options=True)
+    await hass.async_block_till_done()
+
+    saved = entry.options["devices"][0]
+    assert "group_1_light" not in saved
+    assert saved["group_1_light_on_pct"] == 42
+    assert saved["group_2_light"] == "light.desk"
+    assert "group_2_light_on_pct" not in saved
+
+
 @pytest.mark.parametrize("mode", ["single", "restart", "queued", "parallel"])
 async def test_ui_run_policy_default_and_override(
     hass, registry_pico, register_pico, mode

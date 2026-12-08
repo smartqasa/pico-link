@@ -13,7 +13,14 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import selector
 
 from .config import PICO_BUTTONS, override_button
-from .const import DOMAIN, DOMAIN_ENTITY_FIELDS
+from .const import (
+    DOMAIN,
+    DOMAIN_ENTITY_FIELDS,
+    GROUP_LIGHT_FIELDS,
+    GROUP_LIGHT_ON_PCT_FIELDS,
+    PER_BUTTON_PICO_TYPES,
+)
+from .placeholder import placeholder_entity_id
 from .ui_config import (
     DEVICE_SETTINGS,
     LOG_LEVELS,
@@ -29,6 +36,13 @@ from .ui_config import (
 )
 
 GESTURES = ("tap", "hold", "double_tap")
+LAYOUT_OPTIONS = ("automatic", "P2B", "2B", "2BRL", "3BRL", "4B", "4B2G")
+TWO_GROUP_BUTTON_LABELS = {
+    "group_1_button_1": "Group 1 On",
+    "group_1_button_2": "Group 1 Off",
+    "group_2_button_1": "Group 2 On",
+    "group_2_button_2": "Group 2 Off",
+}
 BUTTON_ORDER = (
     "on",
     "raise",
@@ -38,6 +52,7 @@ BUTTON_ORDER = (
     "button_2",
     "button_3",
     "off",
+    *TWO_GROUP_BUTTON_LABELS,
 )
 ERRORS = (ValueError, TypeError, vol.Invalid, HomeAssistantError)
 
@@ -50,6 +65,8 @@ def select(options):
         "2BRL": "Four-button Raise/Lower Pico (2BRL)",
         "3BRL": "Five-button Pico (3BRL)",
         "4B": "Four-button scene Pico (4B)",
+        "4B2G": "Four-button two-group Pico (4B2G)",
+        **TWO_GROUP_BUTTON_LABELS,
         "normal": "Normal / inherited behavior",
         "custom": "Custom actions",
         "disabled": "Do nothing",
@@ -154,7 +171,7 @@ class Editor:
             if user_input["type"] != "automatic":
                 raw["type"] = user_input["type"]
             try:
-                remote_type(self.hass, raw)
+                kind = remote_type(self.hass, raw)
                 if any(
                     d.get("device_id") == raw["device_id"]
                     for d in self._draft["devices"]
@@ -164,6 +181,8 @@ class Editor:
                 self._error = str(err)
                 errors["base"] = "invalid_config"
             else:
+                if kind in PER_BUTTON_PICO_TYPES:
+                    raw.update({field: [] for field in DOMAIN_ENTITY_FIELDS.values()})
                 self._remote = raw
                 self._index = None
                 return await self.async_step_assignment()
@@ -173,9 +192,7 @@ class Editor:
                 vol.Required("device_id"): selector.DeviceSelector(
                     {"integration": "lutron_caseta"}
                 ),
-                vol.Required("type", default="automatic"): select(
-                    ["automatic", "P2B", "2B", "2BRL", "3BRL", "4B"]
-                ),
+                vol.Required("type", default="automatic"): select(LAYOUT_OPTIONS),
             },
             errors,
         )
@@ -220,9 +237,11 @@ class Editor:
                 model="Unavailable or unrecognized — choose a remote and layout to repair",
             )
         options = ["identity", "button", "timing", "run"]
-        if kind != "4B":
+        if kind == "4B2G":
+            options.insert(1, "group_lights")
+        elif kind not in PER_BUTTON_PICO_TYPES:
             options.insert(1, "assignment")
-        if kind != "4B" and self._domain() != "switch":
+        if kind not in PER_BUTTON_PICO_TYPES and self._domain() != "switch":
             options.append("device_settings")
         options += ["done", "discard_remote"]
         if self._index is not None:
@@ -252,8 +271,15 @@ class Editor:
                 ]
                 if kind != "3BRL" and "middle_button" in candidate:
                     unsupported.append("middle_button")
-                if kind != "4B" and candidate.get("buttons"):
-                    unsupported.append("buttons")
+                if buttons := candidate.get("buttons"):
+                    if kind in PER_BUTTON_PICO_TYPES:
+                        unsupported.extend(
+                            f"buttons.{button}"
+                            for button in buttons
+                            if button not in PICO_BUTTONS[kind]
+                        )
+                    else:
+                        unsupported.append("buttons")
                 if unsupported:
                     raise ValueError(
                         "Remove actions for buttons absent from the new layout first: "
@@ -269,6 +295,13 @@ class Editor:
                 self._error = str(err)
                 errors["base"] = "invalid_config"
             else:
+                if kind != "4B2G":
+                    for field in (*GROUP_LIGHT_FIELDS, *GROUP_LIGHT_ON_PCT_FIELDS):
+                        candidate.pop(field, None)
+                if kind in PER_BUTTON_PICO_TYPES:
+                    candidate.update(
+                        {field: [] for field in DOMAIN_ENTITY_FIELDS.values()}
+                    )
                 self._remote = candidate
                 return await self.async_step_remote()
         return self._form(
@@ -279,13 +312,16 @@ class Editor:
                 ): selector.DeviceSelector({"integration": "lutron_caseta"}),
                 vol.Required(
                     "type", default=self._remote.get("type", "automatic")
-                ): select(["automatic", "P2B", "2B", "2BRL", "3BRL", "4B"]),
+                ): select(LAYOUT_OPTIONS),
             },
             errors,
         )
 
     async def async_step_assignment(self, user_input=None):
-        if self._kind() == "4B":
+        kind = self._kind()
+        if kind == "4B2G":
+            return await self.async_step_group_lights()
+        if kind in PER_BUTTON_PICO_TYPES:
             return await self.async_step_remote()
         if user_input is not None:
             self._selected_domain = user_input["domain"]
@@ -298,6 +334,42 @@ class Editor:
                 ),
             },
         )
+
+    async def async_step_group_lights(self, user_input=None):
+        if user_input is not None:
+            for field in GROUP_LIGHT_FIELDS:
+                if value := user_input.get(field):
+                    self._remote[field] = value
+                else:
+                    self._remote.pop(field, None)
+            for field in GROUP_LIGHT_ON_PCT_FIELDS:
+                self._remote.pop(field, None)
+                if field in user_input:
+                    self._remote[field] = int(user_input[field])
+            return await self.async_step_remote()
+
+        entity_filter = {"domain": "light"}
+        if placeholder := placeholder_entity_id(self.hass):
+            entity_filter["exclude_entities"] = [placeholder]
+        minimum, maximum, _, unit = NUMBERS["light_on_pct"]
+        pct_selector = selector.NumberSelector(
+            {
+                "min": minimum,
+                "max": maximum,
+                "step": 1,
+                "mode": "box",
+                "unit_of_measurement": unit,
+            }
+        )
+        fields = {}
+        for light, pct in zip(
+            GROUP_LIGHT_FIELDS, GROUP_LIGHT_ON_PCT_FIELDS, strict=True
+        ):
+            fields[suggested(light, self._remote)] = selector.EntitySelector(
+                entity_filter
+            )
+            fields[suggested(pct, self._remote)] = pct_selector
+        return self._form("group_lights", fields)
 
     async def async_step_entities(self, user_input=None):
         domain = self._selected_domain
@@ -343,6 +415,13 @@ class Editor:
                 vol.Required("gesture", default="tap"): select(GESTURES),
             },
         )
+
+    def _gesture_label(self):
+        button = override_button(self._gesture)
+        if button in TWO_GROUP_BUTTON_LABELS:
+            gesture = self._gesture.removeprefix(f"{button}_").replace("_", " ")
+            return f"{TWO_GROUP_BUTTON_LABELS[button]} {gesture}"
+        return self._gesture.replace("_", " ")
 
     def _gesture_value(self):
         if self._gesture in self._remote:
@@ -390,7 +469,7 @@ class Editor:
             {
                 vol.Required("behavior", default=selected): select(choices),
             },
-            gesture=self._gesture.replace("_", " "),
+            gesture=self._gesture_label(),
         )
 
     async def async_step_actions(self, user_input=None):
@@ -427,7 +506,7 @@ class Editor:
                 vol.Required("actions", default=actions): selector.ActionSelector(),
             },
             errors,
-            gesture=self._gesture.replace("_", " "),
+            gesture=self._gesture_label(),
         )
 
     async def async_step_done(self, user_input=None):

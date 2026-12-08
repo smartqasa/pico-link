@@ -12,7 +12,14 @@ from homeassistant.core import HomeAssistant, valid_entity_id
 from homeassistant.helpers import device_registry as dr
 
 from .color_cycle import CYCLE_ACTION, resolve_palettes
-from .const import PICO_TYPE_MAP, VALID_PICO_TYPES
+from .const import (
+    GROUP_LIGHT_FIELDS,
+    GROUP_LIGHT_ON_PCT_FIELDS,
+    PER_BUTTON_PICO_TYPES,
+    PICO_TYPE_MAP,
+    TWO_GROUP_PICO_BUTTONS,
+    VALID_PICO_TYPES,
+)
 from .placeholder import placeholder_entity_id
 from .script_runner import has_template, script_schema
 
@@ -35,6 +42,7 @@ PICO_BUTTONS = {
     "2BRL": frozenset({"on", "off", "raise", "lower"}),
     "3BRL": frozenset({"on", "off", "raise", "lower", "stop"}),
     "4B": _VALID_4B_BUTTONS,
+    "4B2G": TWO_GROUP_PICO_BUTTONS,
 }
 
 STOP_GESTURES = frozenset({"stop_tap", "stop_double_tap", "stop_hold"})
@@ -56,7 +64,7 @@ class PicoConfig:
     device_id: str
     type: str
 
-    # Exactly one domain must be assigned for non-4B Picos.
+    # Native-control layouts require exactly one domain.
     covers: list[str] = field(default_factory=list)
     fans: list[str] = field(default_factory=list)
     lights: list[str] = field(default_factory=list)
@@ -94,7 +102,7 @@ class PicoConfig:
     # 3BRL only.
     middle_button: list[ActionConfig] = field(default_factory=list)
 
-    # 4B only.
+    # Per-button action layouts only.
     buttons: dict[str, list[ActionConfig]] = field(default_factory=dict)
 
     # Explicit gesture overrides; absence and an empty list are distinct.
@@ -103,6 +111,12 @@ class PicoConfig:
     # Native cycles share gesture recognition, but are not script sequences.
     color_cycle_gestures: set[str] = field(default_factory=set)
     color_palettes: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
+
+    # Independent targets and turn-on levels for the two-group Pico.
+    group_1_light: str | None = None
+    group_2_light: str | None = None
+    group_1_light_on_pct: int = 100
+    group_2_light_on_pct: int = 100
 
     def validate(self) -> None:
         """Validate the normalized Pico configuration."""
@@ -123,23 +137,37 @@ class PicoConfig:
 
         active_domains = [name for name, entities in domain_lists.items() if entities]
 
-        if self.type == "4B":
+        has_group_light = bool(self.group_1_light or self.group_2_light)
+        if has_group_light and self.type != "4B2G":
+            raise ValueError(
+                "'group_1_light' and 'group_2_light' are only valid for 4B2G Picos."
+            )
+
+        if self.type in PER_BUTTON_PICO_TYPES:
             if active_domains:
+                guidance = (
+                    "Use 'group_1_light', 'group_2_light', or button actions."
+                    if self.type == "4B2G"
+                    else "Use button actions instead."
+                )
                 raise ValueError(
-                    f"Pico {self.device_id} (4B) cannot define "
-                    f"entity domains: {', '.join(active_domains)}. "
-                    "Use button actions instead."
+                    f"Pico {self.device_id} ({self.type}) cannot define "
+                    f"entity domains: {', '.join(active_domains)}. {guidance}"
                 )
 
-            if not self.buttons and not self.overrides:
+            if not (has_group_light or self.buttons or self.overrides):
+                requirements = (
+                    "at least one group light or button action."
+                    if self.type == "4B2G"
+                    else "a non-empty 'buttons' mapping or button gesture overrides."
+                )
                 raise ValueError(
-                    f"Pico {self.device_id} (4B) must define "
-                    "a non-empty 'buttons' mapping or button gesture overrides."
+                    f"Pico {self.device_id} ({self.type}) must define {requirements}"
                 )
 
             if self.middle_button:
                 raise ValueError(
-                    f"Pico {self.device_id} (4B) cannot define 'middle_button'."
+                    f"Pico {self.device_id} ({self.type}) cannot define 'middle_button'."
                 )
 
             return
@@ -162,7 +190,7 @@ class PicoConfig:
             raise ValueError(
                 f"Pico {self.device_id} ({self.type}) cannot "
                 "define 'buttons'. 'buttons' is only valid for "
-                "4B Picos."
+                "4B and 4B2G Picos."
             )
 
 
@@ -205,6 +233,24 @@ def lookup_device_id(
     return None
 
 
+def _is_lutron_device(hass: HomeAssistant, device: dr.DeviceEntry) -> bool:
+    """Check Lutron ownership on both device registry APIs."""
+    lutron_entries = {
+        entry.entry_id for entry in hass.config_entries.async_entries("lutron_caseta")
+    }
+    if not hasattr(device, "config_entry_id"):
+        return not lutron_entries.isdisjoint(device.config_entries)
+    if device.config_entry_id in lutron_entries:
+        return True
+
+    # A saved ID can refer to a device split across integrations by Core.
+    registry = dr.async_get(hass)
+    return any(
+        split.config_entry_id in lutron_entries
+        for split in registry.async_get_devices_for_composite_device_id(device.id)
+    )
+
+
 def _detect_pico_type(hass: HomeAssistant, device_id: str) -> str:
     """Read a supported Lutron type from the local registry during setup only."""
     device = dr.async_get(hass).async_get(device_id)
@@ -215,10 +261,7 @@ def _detect_pico_type(hass: HomeAssistant, device_id: str) -> str:
             f"Cannot detect Pico type for {device_id}: no device registry entry. {hint}"
         )
 
-    lutron_entries = {
-        entry.entry_id for entry in hass.config_entries.async_entries("lutron_caseta")
-    }
-    if not device.config_entries.intersection(lutron_entries):
+    if not _is_lutron_device(hass, device):
         raise ValueError(
             f"Cannot detect Pico type for {device_id}: device is not registered "
             f"with the Lutron Caseta integration. {hint}"
@@ -227,9 +270,18 @@ def _detect_pico_type(hass: HomeAssistant, device_id: str) -> str:
     # HA records models as "<model number> (<Lutron type>)". Accept the raw
     # Lutron type too, but never infer a layout from a name or partial match.
     model = device.model.strip() if isinstance(device.model, str) else ""
-    match = re.fullmatch(r"[^()]*\(([^()]+)\)", model)
-    raw_type = match.group(1).strip() if match else model
+    match = re.fullmatch(r"([^()]*)\(([^()]+)\)", model)
+    raw_type = match.group(2).strip() if match else model
     pico_type = PICO_TYPE_MAP.get(raw_type)
+    # Some Caséta bridges expose the L21 as a generic four-button Pico.
+    if (
+        raw_type == "Pico4Button"
+        and match
+        and re.fullmatch(
+            r"PJ2-4B-[A-Z0-9]+-L21P?", match.group(1).strip(), re.IGNORECASE
+        )
+    ):
+        pico_type = "4B2G"
     if pico_type is None:
         raise ValueError(
             f"Cannot detect Pico type for {device_id}: unrecognized or missing "
@@ -398,6 +450,15 @@ def _normalize_entities(
     return entities
 
 
+def _normalize_group_light(value: Any, *, key: str) -> str | None:
+    """Validate a single light entity for one On/Off pair."""
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        raise ValueError(f"'{key}' must be a single light entity ID.")
+    return _normalize_entities(value, key=key, domain="light")[0]
+
+
 # ================================================================
 # ACTION VALIDATION
 # ================================================================
@@ -476,14 +537,20 @@ def _normalize_action_list(
 
 def _normalize_buttons(
     value: Any,
+    device_type: str,
 ) -> dict[str, list[ActionConfig]]:
-    """Validate a 4B button-to-action mapping."""
+    """Validate a per-button action mapping."""
     if value is None:
         return {}
 
     if not isinstance(value, dict):
         raise ValueError("'buttons' must be a mapping of button names to action lists.")
 
+    valid_buttons = (
+        PICO_BUTTONS[device_type]
+        if device_type in PER_BUTTON_PICO_TYPES
+        else _VALID_4B_BUTTONS
+    )
     buttons: dict[str, list[ActionConfig]] = {}
 
     for raw_button, raw_actions in value.items():
@@ -492,11 +559,11 @@ def _normalize_buttons(
 
         button = raw_button.strip()
 
-        if button not in _VALID_4B_BUTTONS:
-            valid_buttons = ", ".join(sorted(_VALID_4B_BUTTONS))
-
+        if button not in valid_buttons:
+            valid_names = ", ".join(sorted(valid_buttons))
             raise ValueError(
-                f"Unsupported 4B button {button!r}. Valid buttons are: {valid_buttons}."
+                f"Unsupported {device_type} button {button!r}. "
+                f"Valid buttons are: {valid_names}."
             )
 
         actions = _normalize_action_list(
@@ -665,6 +732,10 @@ def parse_pico_config(
             raise ValueError("'type' must be a non-empty string.")
         device_type = raw_type.strip().upper()
 
+    for key in (*GROUP_LIGHT_FIELDS, *GROUP_LIGHT_ON_PCT_FIELDS):
+        if key in defaults:
+            raise ValueError(f"'{key}' must be defined per Pico.")
+
     # Stop gesture defaults, including the legacy tap name, require an opt-in.
     # Device-level keys still go through model and action validation below.
     merged = {
@@ -681,6 +752,11 @@ def parse_pico_config(
 
     if device_type is None:
         device_type = _detect_pico_type(hass, device_id)
+
+    if device_type != "4B2G":
+        for key in GROUP_LIGHT_ON_PCT_FIELDS:
+            if key in device_raw:
+                raise ValueError(f"'{key}' is only valid for 4B2G Picos.")
 
     mode = merged.get("mode", "single")
     if mode not in ("single", "restart", "queued", "parallel"):
@@ -910,12 +986,10 @@ def parse_pico_config(
         middle_button = []
 
     # ------------------------------------------------------------
-    # 4B BUTTONS
+    # PER-BUTTON ACTIONS
     # ------------------------------------------------------------
 
-    buttons = _normalize_buttons(
-        merged.get("buttons"),
-    )
+    buttons = _normalize_buttons(merged.get("buttons"), device_type)
 
     # The legacy tap name must also honor an explicitly selected empty shared
     # action instead of falling back to native shade, fan or media controls.
@@ -987,6 +1061,18 @@ def parse_pico_config(
         overrides=overrides,
         color_cycle_gestures=cycle_gestures,
         color_palettes=palettes,
+        group_1_light=_normalize_group_light(
+            device_raw.get("group_1_light"), key="group_1_light"
+        ),
+        group_2_light=_normalize_group_light(
+            device_raw.get("group_2_light"), key="group_2_light"
+        ),
+        group_1_light_on_pct=_normalize_int(
+            device_raw.get("group_1_light_on_pct"), default=100, min_val=1, max_val=100
+        ),
+        group_2_light_on_pct=_normalize_int(
+            device_raw.get("group_2_light_on_pct"), default=100, min_val=1, max_val=100
+        ),
     )
 
     placeholders = {
@@ -997,7 +1083,11 @@ def parse_pico_config(
         "switches": pico_config.switches,
     }
     if light_placeholder := placeholder_entity_id(hass):
-        if light_placeholder in pico_config.lights:
+        if light_placeholder in (
+            *pico_config.lights,
+            pico_config.group_1_light,
+            pico_config.group_2_light,
+        ):
             raise ValueError(
                 "Assign real lights in Remote & targets. "
                 "Pico Link placeholder belongs only in action targets."

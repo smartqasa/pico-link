@@ -392,6 +392,9 @@ main {
   flex: 1;
   font-size: 12px;
 }
+.two-group .physical-button:nth-child(3) {
+  margin-top: 4px;
+}
 .physical-button.active {
   background: #d5f1ef;
   border-color: var(--accent);

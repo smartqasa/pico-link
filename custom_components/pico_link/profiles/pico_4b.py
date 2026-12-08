@@ -10,11 +10,7 @@ _LOGGER = logging.getLogger(__name__)
 
 
 class Pico4ButtonScene:
-    """
-    Pico 4-button scene controller:
-    - Each button maps to a YAML-defined list of HA service calls.
-    - Executes each action in order.
-    """
+    """Run configured actions for the four-button scene Pico."""
 
     def __init__(self, controller: "PicoController") -> None:
         self._ctrl = controller
@@ -64,5 +60,5 @@ class Pico4ButtonScene:
     # RELEASE
     # -------------------------------------------------------------
     def handle_release(self, button: str) -> None:
-        """Scene buttons do nothing on release."""
+        """Per-button actions do nothing on release."""
         return
