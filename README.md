@@ -446,8 +446,11 @@ Restart Home Assistant after saving YAML changes. This example uses the normal
 light controls and the default timing; no extra settings or action overrides
 are needed.
 
-Pico Link detects this remote's type during setup. You can still specify
-`type: 3BRL` (or another supported type) on the device to select it explicitly.
+Pico Link detects this remote's type during setup. To choose a layout
+explicitly, set `type` on the device using one of the
+[supported values](#pico-type-automatic-or-explicit). For an L21 two-group Pico,
+set `type: 4B2G` and use the
+[two-group action example](#example-independent-onoff-pairs-on-a-two-group-pico).
 
 If you prefer a separate file, put this in `configuration.yaml`:
 
@@ -458,7 +461,7 @@ pico_link: !include pico_link.yaml
 The contents of `pico_link.yaml` then contain `config_method: yaml`, `devices:`
 and optionally `defaults:`, without another `pico_link:` wrapper.
 
-### Pico type: automatic or explicit
+#### Pico type: automatic or explicit
 
 The `type` setting is optional on each device:
 
