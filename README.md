@@ -21,6 +21,11 @@ custom gesture on the same Pico is ignored until the current sequence finishes.
 Choose `parallel` for overlapping sequences or `restart` when the newest
 command should take over. Built-in device controls retain their normal timing.
 
+**New in 1.1.0:** The [Two-Group Pico layout](#four-button-two-group-picos)
+adds individual tap, hold, and double-tap actions for the two on/off pairs on
+the Lutron PJ2-4B-XXX-L21. This release also updates device-registry lookups
+for newer Home Assistant versions while keeping 2026.4.0 as the minimum.
+
 **New in 1.0.1:** opt-in [native color cycling](#cycle-light-colors)
 for the Stop/middle button, with editable palettes and a separate saved position
 for each Pico and gesture. Use shared colors or give a Pico its own palette;
