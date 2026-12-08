@@ -665,13 +665,13 @@ this Pico, Pico Link stops that movement before running the new actions.
 
 ### Fans
 
-| Button | Built-in action |
-| --- | --- |
-| On | Set speed to `fan_on_pct` |
-| Off | Turn off |
-| Raise (2BRL / 3BRL) | Increase to the next available speed |
-| Lower (2BRL / 3BRL) | Decrease to the previous speed |
-| Middle / Stop (3BRL) | `middle_button` actions, otherwise reverse direction |
+| Remote | Button | Tap | Hold |
+| --- | --- | --- | --- |
+| P2B / 2B / 2BRL / 3BRL | On | Set speed to `fan_on_pct` | No separate action |
+| P2B / 2B / 2BRL / 3BRL | Off | Turn off | No separate action |
+| 2BRL / 3BRL | Raise | Increase to the next available speed | No separate action |
+| 2BRL / 3BRL | Lower | Decrease to the previous speed | No separate action |
+| 3BRL | Middle / Stop | `middle_button` actions, otherwise reverse direction | No separate action |
 
 Built-in fan controls run once per press and do not ramp on hold. Custom hold
 overrides are available. Speed steps use the entity's `percentage_step`
@@ -709,10 +709,17 @@ nothing. See the override example and the existing `buttons` format below.
 
 ### Four-button two-group Picos
 
-On `4B2G`, the buttons from top to bottom are **Group 1 On**, **Group 1 Off**,
-**Group 2 On**, and **Group 2 Off**. All four buttons are unassigned by default.
-An unassigned button does nothing in Pico Link. To control a group, assign on
-and off actions to that pair and choose the targets in each action.
+The four buttons are shown in physical order from top to bottom.
+
+| Remote | Button | Tap | Hold |
+| --- | --- | --- | --- |
+| 4B2G | Group 1 On | No action | No action |
+| 4B2G | Group 1 Off | No action | No action |
+| 4B2G | Group 2 On | No action | No action |
+| 4B2G | Group 2 Off | No action | No action |
+
+To control a group, assign on and off actions to that pair and choose the
+targets in each action.
 
 ## Button action overrides
 
