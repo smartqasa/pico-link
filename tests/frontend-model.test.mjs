@@ -11,6 +11,9 @@ import {
   behavior,
   assignment,
   assignEntities,
+  setGroupLights,
+  updateLayoutAssignments,
+  groupTapTarget,
   listRows,
   clone,
   colorPalette,
@@ -142,6 +145,39 @@ test("two-group Pico actions use independent buttons and explicit targets", () =
   assert.deepEqual(gestureValue(raw, "group_1_button_1_tap"), groupOne);
   assert.deepEqual(gestureValue(raw, "group_2_button_2_double_tap"), groupTwo);
   assert.equal(gestureValue(raw, "group_2_button_2_tap"), undefined);
+});
+
+test("two-group light assignments stay separate and clear on layout changes", () => {
+  const raw = { lights: ["light.inherited"] };
+  setGroupLights(raw, { group_1_light: "light.hall", group_2_light: "light.desk" });
+  updateLayoutAssignments(raw, "4B2G");
+
+  assert.deepEqual(raw.lights, []);
+  assert.deepEqual(groupTapTarget(raw, "group_1_button_1"), {
+    entityId: "light.hall",
+    state: "on",
+  });
+  assert.deepEqual(groupTapTarget(raw, "group_1_button_2"), {
+    entityId: "light.hall",
+    state: "off",
+  });
+  assert.deepEqual(groupTapTarget(raw, "group_2_button_1"), {
+    entityId: "light.desk",
+    state: "on",
+  });
+  assert.deepEqual(groupTapTarget(raw, "group_2_button_2"), {
+    entityId: "light.desk",
+    state: "off",
+  });
+  assert.equal(groupTapTarget(raw, "on"), undefined);
+
+  setGroupLights(raw, { group_2_light: "light.desk" });
+  assert.equal(groupTapTarget(raw, "group_1_button_1"), undefined);
+  assert.equal(raw.group_2_light, "light.desk");
+
+  updateLayoutAssignments(raw, "2B");
+  assert.equal(groupTapTarget(raw, "group_2_button_1"), undefined);
+  assert.equal("group_1_light" in raw || "group_2_light" in raw, false);
 });
 
 test("legacy Stop alias is preserved until that gesture changes", () => {

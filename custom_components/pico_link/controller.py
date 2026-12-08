@@ -33,6 +33,7 @@ from .profiles.pico_2b import Pico2Button
 from .profiles.pico_2brl import Pico2ButtonRaiseLower
 from .profiles.pico_3brl import Pico3ButtonRaiseLower
 from .profiles.pico_4b import Pico4ButtonScene
+from .profiles.pico_4b2g import Pico4ButtonTwoGroup
 from .profiles.pico_p2b import PaddleSwitchPico
 from .script_runner import PicoScriptRunner
 from .utilities import SharedUtils
@@ -48,7 +49,7 @@ BEHAVIOR_CLASSES = {
     "2BRL": Pico2ButtonRaiseLower,
     "3BRL": Pico3ButtonRaiseLower,
     "4B": Pico4ButtonScene,
-    "4B2G": Pico4ButtonScene,
+    "4B2G": Pico4ButtonTwoGroup,
 }
 
 

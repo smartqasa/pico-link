@@ -7,6 +7,7 @@ function asset(path) {
 const {
   clone,
   FIELDS,
+  GROUP_LIGHT_FIELDS,
   BUTTONS,
   PER_BUTTON_PICO_TYPES,
   LABELS,
@@ -16,7 +17,9 @@ const {
   behavior,
   assignment,
   assignEntities,
-  clearEntityAssignments,
+  setGroupLights,
+  updateLayoutAssignments,
+  groupTapTarget,
   deviceMeta,
   listRows,
   colorPalette,
@@ -396,9 +399,13 @@ class PicoLinkPanel extends HTMLElement {
             (k) => !k.endsWith("_time_ms"),
           )
         : this._state.device_settings[domain];
-      if (!this.shared && PER_BUTTON_PICO_TYPES.has(meta.type))
-        body.innerHTML = `<div class="section"><h3>${TYPES[meta.type]}</h3><p>Choose targets inside each button action.</p></div>`;
-      else
+      if (!this.shared && PER_BUTTON_PICO_TYPES.has(meta.type)) {
+        const guidance =
+          meta.type === "4B2G"
+            ? "Set the group lights in Remote &amp; targets. Custom actions can choose their own targets."
+            : "Choose targets inside each button action.";
+        body.innerHTML = `<div class="section"><h3>${TYPES[meta.type]}</h3><p>${guidance}</p></div>`;
+      } else
         this._numbers(
           body,
           keys,
@@ -446,13 +453,26 @@ class PicoLinkPanel extends HTMLElement {
     const key = `${this._button}_${this._gesture}`;
     const target = this.remote;
     const value = gestureValue(target, key);
+    const nativeTap =
+      type === "4B2G" && this._gesture === "tap"
+        ? groupTapTarget(target, this._button)
+        : undefined;
+    const renderActions = (selected) =>
+      this._renderActions(body.querySelector("#actions"), target, key, selected, {
+        perButton,
+        nativeTap,
+      });
     const choices = this.shared
       ? {
           disabled: "Do nothing",
           custom: "Shared actions",
         }
       : {
-          normal: perButton ? "No action assigned" : "Normal / inherited behavior",
+          normal: nativeTap
+            ? "Use assigned group light"
+            : perButton
+              ? "No action assigned"
+              : "Normal / inherited behavior",
           custom: "Custom actions",
           disabled: "Do nothing",
           ...(this._button === "stop"
@@ -500,20 +520,14 @@ class PicoLinkPanel extends HTMLElement {
                 : [],
         );
         this._changed();
-        this._renderActions(
-          body.querySelector("#actions"),
-          target,
-          key,
-          newValue,
-          perButton,
-        );
+        renderActions(newValue);
       },
       body,
     );
     behaviorBox.querySelector("select").disabled = this._state.read_only;
-    this._renderActions(body.querySelector("#actions"), target, key, selected, perButton);
+    renderActions(selected);
   }
-  _renderActions(host, target, key, selected, perButton) {
+  _renderActions(host, target, key, selected, { perButton, nativeTap }) {
     const value = gestureValue(target, key);
     if (selected === "color_cycle") {
       host.innerHTML =
@@ -569,7 +583,12 @@ class PicoLinkPanel extends HTMLElement {
         text = this.shared
           ? "Picos that select this shared Stop action do nothing for this gesture. Picos using normal behavior are unchanged."
           : "This gesture does nothing. Other gestures keep their own behavior.";
-      else
+      else if (nativeTap) {
+        const light =
+          this.hass.states[nativeTap.entityId]?.attributes?.friendly_name ||
+          nativeTap.entityId;
+        text = `Turns ${light} ${nativeTap.state === "on" ? "on at 100%" : "off"}.`;
+      } else
         text = perButton
           ? "This gesture has no assigned action."
           : "Uses the normal behavior or an applicable shared default. No local action override is set.";
@@ -753,8 +772,7 @@ class PicoLinkPanel extends HTMLElement {
       { device_id: raw.device_id },
       (data) => {
         raw.device_id = data.device_id;
-        if (PER_BUTTON_PICO_TYPES.has(deviceMeta(raw, this._state.catalog).type))
-          clearEntityAssignments(raw);
+        updateLayoutAssignments(raw, deviceMeta(raw, this._state.catalog).type);
         this._changed();
         this._renderDetail();
       },
@@ -783,8 +801,7 @@ class PicoLinkPanel extends HTMLElement {
       (data) => {
         if (data.layout === "automatic") delete raw.type;
         else raw.type = data.layout;
-        if (PER_BUTTON_PICO_TYPES.has(deviceMeta(raw, this._state.catalog).type))
-          clearEntityAssignments(raw);
+        updateLayoutAssignments(raw, deviceMeta(raw, this._state.catalog).type);
         this._changed();
         this._renderDetail();
         this.shadowRoot.querySelector("#advanced").open = true;
@@ -792,6 +809,10 @@ class PicoLinkPanel extends HTMLElement {
       { layout: "Pico layout" },
     );
     const targets = body.querySelector("#targets");
+    if (meta.type === "4B2G") {
+      this._groupLightPickers(targets, raw);
+      return;
+    }
     if (PER_BUTTON_PICO_TYPES.has(meta.type)) {
       targets.innerHTML =
         "<h3>Targets are set per action</h3><p>Choose explicit targets inside each button action.</p>";
@@ -825,6 +846,22 @@ class PicoLinkPanel extends HTMLElement {
       raw,
       domain,
       typeof value === "string" ? [value] : value,
+    );
+  }
+  _groupLightPickers(host, raw) {
+    host.innerHTML = '<h3>Group lights</h3><p class="hint">Choose a light for either group. Taps use the assigned light unless you customize the tap.</p><div class="group-light-fields"></div>';
+    const entity = { domain: "light", multiple: false };
+    const placeholder = this._state.light_placeholder?.entity_id;
+    if (placeholder) entity.exclude_entities = [placeholder];
+    this._form(
+      host.querySelector(".group-light-fields"),
+      GROUP_LIGHT_FIELDS.map((name) => ({ name, selector: { entity } })),
+      Object.fromEntries(GROUP_LIGHT_FIELDS.map((field) => [field, raw[field]])),
+      (data) => {
+        setGroupLights(raw, data);
+        this._changed();
+      },
+      { group_1_light: "Group 1 light", group_2_light: "Group 2 light" },
     );
   }
   _entityPicker(host, raw, domain, value) {
@@ -976,11 +1013,10 @@ class PicoLinkPanel extends HTMLElement {
         button.addEventListener("click", () => {
           const device = available.find((d) => d.id === button.dataset.id);
           const raw = { device_id: device.id };
-          const perButton = PER_BUTTON_PICO_TYPES.has(device.type);
-          if (perButton) clearEntityAssignments(raw);
+          updateLayoutAssignments(raw, device.type);
           this._draft.devices.push(raw);
           this._selected = this._draft.devices.length - 1;
-          this._tab = perButton ? "buttons" : "assignment";
+          this._tab = device.type === "4B" ? "buttons" : "assignment";
           this._button = "on";
           this._gesture = "tap";
           dialog.close();

@@ -18,6 +18,7 @@ VALID_PICO_TYPES = {
 }
 
 PER_BUTTON_PICO_TYPES = frozenset({"4B", "4B2G"})
+GROUP_LIGHT_FIELDS = ("group_1_light", "group_2_light")
 TWO_GROUP_PICO_LEGACY_BUTTONS = {
     "button_1": "group_1_button_1",
     "button_2": "group_1_button_2",

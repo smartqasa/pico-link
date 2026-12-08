@@ -10,7 +10,7 @@ _LOGGER = logging.getLogger(__name__)
 
 
 class Pico4ButtonScene:
-    """Run configured button actions for four-button scene and two-group Picos."""
+    """Run configured actions for the four-button scene Pico."""
 
     def __init__(self, controller: "PicoController") -> None:
         self._ctrl = controller

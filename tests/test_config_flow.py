@@ -556,8 +556,11 @@ async def test_add_two_group_pico_saves_custom_gesture(
     result = await begin(hass)
     result = await advance(hass, result, menu="add")
     result = await advance(hass, result, {"device_id": device.id, "type": "4B2G"})
+    assert result["step_id"] == "group_lights"
+    result = await advance(hass, result)
     assert result["step_id"] == "remote"
     assert "assignment" not in result["menu_options"]
+    assert "group_lights" in result["menu_options"]
     result = await advance(hass, result, menu="button")
     result = await advance(
         hass, result, {"button": "group_2_button_2", "gesture": "double_tap"}
@@ -573,6 +576,40 @@ async def test_add_two_group_pico_saves_custom_gesture(
     saved = result["result"].data["devices"][0]
     assert saved["type"] == "4B2G"
     assert saved["group_2_button_2_double_tap"] == actions
+
+
+async def test_two_group_lights_can_be_saved_and_cleared(
+    hass, registry_pico, register_pico
+):
+    device = remote(register_pico, "Pico4Button2Group")
+    result = await begin(hass)
+    result = await advance(hass, result, menu="add")
+    result = await advance(hass, result, {"device_id": device.id, "type": "automatic"})
+    assert result["step_id"] == "group_lights"
+    result = await advance(hass, result, {"group_1_light": "light.kitchen"})
+    result = await advance(hass, result, menu="done")
+    result = await advance(hass, result, menu="save")
+    result = await advance(hass, result)
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+
+    entry = result["result"]
+    await hass.async_block_till_done()
+    saved = entry.data["devices"][0]
+    assert saved["group_1_light"] == "light.kitchen"
+    assert "group_2_light" not in saved
+
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await advance(hass, result, options=True, menu="pico_0")
+    result = await advance(hass, result, options=True, menu="group_lights")
+    result = await advance(hass, result, {"group_2_light": "light.desk"}, options=True)
+    result = await advance(hass, result, options=True, menu="done")
+    result = await advance(hass, result, options=True, menu="save")
+    await advance(hass, result, options=True)
+    await hass.async_block_till_done()
+
+    saved = entry.options["devices"][0]
+    assert "group_1_light" not in saved
+    assert saved["group_2_light"] == "light.desk"
 
 
 @pytest.mark.parametrize("mode", ["single", "restart", "queued", "parallel"])

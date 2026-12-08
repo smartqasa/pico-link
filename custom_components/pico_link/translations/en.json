@@ -56,7 +56,16 @@
           "discard_remote": "Discard Pico changes",
           "shared_settings": "Device defaults",
           "shared_stop": "Shared Stop actions",
-          "identity": "Remote and button layout"
+          "identity": "Remote and button layout",
+          "group_lights": "Group lights"
+        }
+      },
+      "group_lights": {
+        "title": "Group lights",
+        "description": "Choose a light for either group. Taps on that group's On and Off buttons control the assigned light unless you customize the tap.",
+        "data": {
+          "group_1_light": "Group 1 light",
+          "group_2_light": "Group 2 light"
         }
       },
       "assignment": {
@@ -256,7 +265,16 @@
           "discard_remote": "Discard Pico changes",
           "shared_settings": "Device defaults",
           "shared_stop": "Shared Stop actions",
-          "identity": "Remote and button layout"
+          "identity": "Remote and button layout",
+          "group_lights": "Group lights"
+        }
+      },
+      "group_lights": {
+        "title": "Group lights",
+        "description": "Choose a light for either group. Taps on that group's On and Off buttons control the assigned light unless you customize the tap.",
+        "data": {
+          "group_1_light": "Group 1 light",
+          "group_2_light": "Group 2 light"
         }
       },
       "assignment": {

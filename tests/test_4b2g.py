@@ -1,8 +1,11 @@
 """Two-group Pico layouts through registry setup and the HA event bus."""
 
+import asyncio
+
 import pytest
 
 from custom_components.pico_link.config import parse_pico_config
+from custom_components.pico_link.placeholder import placeholder_entity_id
 
 GROUP_BUTTONS = (
     "group_1_button_1",
@@ -153,3 +156,177 @@ async def test_generic_events_are_scoped_and_scene_remotes_still_work(registry_p
     registry_pico.tap("button_1", device="scene", type="Pico4ButtonScene")
     await registry_pico.drain()
     assert registry_pico.calls == [("scene", "turn_on", {"entity_id": "scene.classic"})]
+
+
+async def test_group_lights_accept_action_free_configuration(hass):
+    conf = parse_pico_config(
+        hass,
+        {},
+        {
+            "device_id": "pico",
+            "type": "4B2G",
+            "group_1_light": " light.office ",
+            "group_2_light": None,
+        },
+    )
+
+    assert conf.group_1_light == "light.office"
+    assert conf.group_2_light is None
+    assert not conf.buttons
+    assert not conf.overrides
+
+
+@pytest.mark.parametrize(
+    "entity", ["switch.office", "light.", ["light.office"], "light.a, light.b", 42]
+)
+async def test_group_light_requires_one_light_entity(hass, entity):
+    raw = {"device_id": "pico", "type": "4B2G", "group_2_light": entity}
+
+    with pytest.raises(ValueError, match="group_2_light"):
+        parse_pico_config(hass, {}, raw)
+
+
+async def test_group_light_cannot_be_inherited_from_defaults(hass):
+    raw = {"device_id": "pico", "type": "4B2G", "group_2_light": "light.kitchen"}
+
+    with pytest.raises(ValueError, match="group_1_light"):
+        parse_pico_config(hass, {"group_1_light": "light.office"}, raw)
+
+
+async def test_other_layout_cannot_set_a_group_light(hass):
+    raw = {
+        "device_id": "pico",
+        "type": "4B",
+        "buttons": {"button_1": scene_action("classic")},
+        "group_1_light": "light.office",
+    }
+
+    with pytest.raises(ValueError, match="group_1_light|group light"):
+        parse_pico_config(hass, {}, raw)
+
+
+async def test_group_light_cannot_point_to_pico_placeholder(hass, registry_pico):
+    assert await registry_pico.setup([])
+    await registry_pico.drain()
+    placeholder = placeholder_entity_id(hass)
+    assert placeholder is not None
+    raw = {"device_id": "pico", "type": "4B2G", "group_1_light": placeholder}
+
+    with pytest.raises(ValueError, match="placeholder"):
+        parse_pico_config(hass, {}, raw)
+
+
+@pytest.mark.parametrize(
+    "hardware,wire_buttons",
+    [("Pico4Button2Group", GROUP_BUTTONS), ("Pico4Button", FLAT_BUTTONS)],
+)
+async def test_native_group_actions_only_control_the_assigned_light(
+    registry_pico, hardware, wire_buttons
+):
+    assert await registry_pico.setup(
+        [
+            {
+                "device_id": "pico",
+                "type": "4B2G",
+                "group_1_light": "light.office",
+                "group_2_light": "light.kitchen",
+            }
+        ]
+    )
+
+    for button in wire_buttons:
+        registry_pico.tap(button, type=hardware)
+        await registry_pico.drain()
+
+    assert registry_pico.calls == [
+        ("light", "turn_on", {"entity_id": ["light.office"], "brightness_pct": 100}),
+        ("light", "turn_off", {"entity_id": ["light.office"]}),
+        ("light", "turn_on", {"entity_id": ["light.kitchen"], "brightness_pct": 100}),
+        ("light", "turn_off", {"entity_id": ["light.kitchen"]}),
+    ]
+
+
+async def test_unassigned_group_is_idle_and_held_native_button_does_not_repeat(
+    registry_pico,
+):
+    assert await registry_pico.setup(
+        [{"device_id": "pico", "type": "4B2G", "group_2_light": "light.kitchen"}]
+    )
+
+    registry_pico.tap("button_1", type="Pico4Button")
+    registry_pico.tap("button_2", type="Pico4Button")
+    await registry_pico.drain()
+    assert registry_pico.calls == []
+
+    registry_pico.fire("button_3", type="Pico4Button")
+    expected = (
+        "light",
+        "turn_on",
+        {"entity_id": ["light.kitchen"], "brightness_pct": 100},
+    )
+    assert await registry_pico.next_call() == expected
+    await asyncio.sleep(0.15)
+    registry_pico.fire("button_3", "release", type="Pico4Button")
+    await registry_pico.drain()
+    assert registry_pico.calls == [expected]
+
+
+@pytest.mark.parametrize("gesture", ["tap", "hold", "double_tap", "legacy"])
+async def test_custom_button_actions_take_precedence_over_native_group_lighting(
+    registry_pico, gesture
+):
+    button = GROUP_BUTTONS[0]
+    custom = scene_action("custom")
+    override = (
+        {"buttons": {button: custom}}
+        if gesture == "legacy"
+        else {f"{button}_{gesture}": custom}
+    )
+    assert await registry_pico.setup(
+        [
+            {
+                "device_id": "pico",
+                "type": "4B2G",
+                "group_1_light": "light.office",
+                **override,
+            }
+        ]
+    )
+
+    expected = ("scene", "turn_on", {"entity_id": "scene.custom"})
+    if gesture == "hold":
+        registry_pico.fire("button_1", type="Pico4Button")
+        assert await registry_pico.next_call() == expected
+        registry_pico.fire("button_1", "release", type="Pico4Button")
+    else:
+        registry_pico.tap("button_1", type="Pico4Button")
+        if gesture == "double_tap":
+            registry_pico.tap("button_1", type="Pico4Button")
+    await registry_pico.drain()
+
+    assert registry_pico.calls == [expected]
+
+
+@pytest.mark.parametrize("gesture", ["hold", "double_tap"])
+async def test_custom_hold_or_double_tap_keeps_native_single_tap(
+    registry_pico, gesture
+):
+    button = GROUP_BUTTONS[3]
+    assert await registry_pico.setup(
+        [
+            {
+                "device_id": "pico",
+                "type": "4B2G",
+                "group_2_light": "light.kitchen",
+                f"{button}_{gesture}": scene_action("custom"),
+            }
+        ],
+        defaults={"double_tap_time_ms": 100},
+    )
+
+    registry_pico.tap("button_4", type="Pico4Button")
+    await registry_pico.drain()
+
+    assert registry_pico.calls == [
+        ("light", "turn_off", {"entity_id": ["light.kitchen"]})
+    ]

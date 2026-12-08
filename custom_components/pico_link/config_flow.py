@@ -13,7 +13,13 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import selector
 
 from .config import PICO_BUTTONS, override_button
-from .const import DOMAIN, DOMAIN_ENTITY_FIELDS, PER_BUTTON_PICO_TYPES
+from .const import (
+    DOMAIN,
+    DOMAIN_ENTITY_FIELDS,
+    GROUP_LIGHT_FIELDS,
+    PER_BUTTON_PICO_TYPES,
+)
+from .placeholder import placeholder_entity_id
 from .ui_config import (
     DEVICE_SETTINGS,
     LOG_LEVELS,
@@ -230,7 +236,9 @@ class Editor:
                 model="Unavailable or unrecognized — choose a remote and layout to repair",
             )
         options = ["identity", "button", "timing", "run"]
-        if kind not in PER_BUTTON_PICO_TYPES:
+        if kind == "4B2G":
+            options.insert(1, "group_lights")
+        elif kind not in PER_BUTTON_PICO_TYPES:
             options.insert(1, "assignment")
         if kind not in PER_BUTTON_PICO_TYPES and self._domain() != "switch":
             options.append("device_settings")
@@ -286,6 +294,9 @@ class Editor:
                 self._error = str(err)
                 errors["base"] = "invalid_config"
             else:
+                if kind != "4B2G":
+                    for field in GROUP_LIGHT_FIELDS:
+                        candidate.pop(field, None)
                 if kind in PER_BUTTON_PICO_TYPES:
                     candidate.update(
                         {field: [] for field in DOMAIN_ENTITY_FIELDS.values()}
@@ -306,7 +317,10 @@ class Editor:
         )
 
     async def async_step_assignment(self, user_input=None):
-        if self._kind() in PER_BUTTON_PICO_TYPES:
+        kind = self._kind()
+        if kind == "4B2G":
+            return await self.async_step_group_lights()
+        if kind in PER_BUTTON_PICO_TYPES:
             return await self.async_step_remote()
         if user_input is not None:
             self._selected_domain = user_input["domain"]
@@ -317,6 +331,26 @@ class Editor:
                 vol.Required("domain", default=self._domain()): select(
                     DOMAIN_ENTITY_FIELDS
                 ),
+            },
+        )
+
+    async def async_step_group_lights(self, user_input=None):
+        if user_input is not None:
+            for field in GROUP_LIGHT_FIELDS:
+                if value := user_input.get(field):
+                    self._remote[field] = value
+                else:
+                    self._remote.pop(field, None)
+            return await self.async_step_remote()
+
+        entity_filter = {"domain": "light"}
+        if placeholder := placeholder_entity_id(self.hass):
+            entity_filter["exclude_entities"] = [placeholder]
+        return self._form(
+            "group_lights",
+            {
+                suggested(field, self._remote): selector.EntitySelector(entity_filter)
+                for field in GROUP_LIGHT_FIELDS
             },
         )
 

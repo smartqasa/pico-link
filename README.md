@@ -22,9 +22,11 @@ Choose `parallel` for overlapping sequences or `restart` when the newest
 command should take over. Built-in device controls retain their normal timing.
 
 **New in 1.1.0:** The [Two-Group Pico layout](#four-button-two-group-picos)
-adds individual tap, hold, and double-tap actions for the two on/off pairs on
-the Lutron PJ2-4B-XXX-L21. This release also updates device-registry lookups
-for newer Home Assistant versions while keeping 2026.4.0 as the minimum.
+lets you assign a separate light or light group to each on/off pair on the
+Lutron PJ2-4B-XXX-L21. You can also configure individual tap, hold, and
+double-tap actions for each button. This release updates device-registry
+lookups for newer Home Assistant versions while keeping 2026.4.0 as the
+minimum.
 
 **New in 1.0.1:** opt-in [native color cycling](#cycle-light-colors)
 for the Stop/middle button, with editable palettes and a separate saved position
@@ -191,15 +193,22 @@ the UI lets the current remotes keep working until you save.
 3. Submit the final setup step, then open **Pico Link** in the Home Assistant
    sidebar. The integration's **Configure** button opens the same workspace.
 4. Select **Add Pico** and choose a registered Lutron remote. Its layout is
-   detected automatically; a manual **Pico layout** override is under
+   detected automatically. A manual **Pico layout** override is under
    **Remote & targets → Advanced**. Choose the controlled entities under
-   **Remote & targets** for layouts with built-in controls. For four-button
-   scene and two-group Picos, choose targets in each button action.
+   **Remote & targets** for layouts with built-in controls. For a **Two-Group
+   Pico**, assign one light or light group per pair under **Group 1 light**
+   and **Group 2 light**. Either field may be left empty. For a four-button
+   scene Pico, choose targets in each button action.
 5. Select a button on the visual Pico, then **Tap**, **Hold**, or **Double tap**.
    Leave its normal behavior in place or choose **Custom actions** to build a
    sequence. Selecting buttons in the preview does not operate your devices.
 6. Select **Save changes**. Pico Link validates all remotes, stops its running
    actions, and reloads the settings without restarting Home Assistant.
+
+In Home Assistant's form-based editor, **Add Pico** opens **Group lights** for
+a Two-Group Pico. Choose **Group 1 light** or **Group 2 light** for each pair
+you want to assign. To edit those choices later, select **Group lights** from
+that Pico's menu. Select **Keep Pico changes**, then **Save changes**.
 
 ### Using the UI workspace
 
@@ -221,7 +230,7 @@ sample settings; no live home configuration is shown.
 | Tab | What you configure |
 | --- | --- |
 | **Button actions** | Select a button on the remote preview, then choose its **Tap**, **Hold**, or **Double tap** behavior. |
-| **Remote & targets** | Choose the physical Pico and, for layouts with built-in controls, the entities it controls. **Advanced**, directly below **Remote identity**, contains the read-only device ID with a **Copy** button and the optional **Pico layout** selector. |
+| **Remote & targets** | Choose the physical Pico and its controlled entities. A Two-Group Pico can use a separate light or light group for each pair. **Advanced**, directly below **Remote identity**, contains the read-only device ID with a **Copy** button and the optional **Pico layout** selector. |
 | **Timing** | Adjust the hold threshold, double-tap window, and interval between built-in dimming or volume steps. |
 | **Device settings** | Adjust the normal controls for the assigned device type, such as light brightness limits or shade direction. |
 | **Run behavior** | Choose how the Pico handles another custom gesture while a sequence is running, including run limits and logging. |
@@ -414,10 +423,11 @@ not in `pico_link.yaml`. Use the workspace to edit them. An explicit
 
 ### Importing YAML and switching methods
 
-Import copies shared defaults, remote assignments and actions, including the
-existing `middle_button` and `buttons` formats. It resolves device names to
-stable registry IDs and validates the whole configuration before saving. If a
-remote or action is invalid, correct it before completing the import.
+Import copies shared defaults, remote assignments, and actions. This includes
+two-group light assignments and the existing `middle_button` and `buttons`
+formats. Pico Link resolves device names to stable registry IDs and validates
+the whole configuration before saving. Correct any invalid remote or action
+before completing the import.
 
 Once saved, UI settings are authoritative unless you explicitly select YAML.
 The original file is left unchanged. Remove its unused Pico Link block or keep
@@ -449,8 +459,8 @@ are needed.
 Pico Link detects this remote's type during setup. To choose a layout
 explicitly, set `type` on the device using one of the
 [supported values](#pico-type-automatic-or-explicit). For an L21 two-group Pico,
-set `type: 4B2G` and use the
-[two-group action example](#example-independent-onoff-pairs-on-a-two-group-pico).
+see the [two-group light assignment example](#example-assign-lights-to-a-two-group-pico)
+or the [two-group action example](#example-independent-onoff-pairs-on-a-two-group-pico).
 
 If you prefer a separate file, put this in `configuration.yaml`:
 
@@ -553,14 +563,18 @@ fan speed, and volume calculations use the **first entity** as the reference.
 For example, a brightness step calculates one value and sends it to every
 assigned light. Duplicate entity IDs are removed while preserving order.
 
-For `4B` and `4B2G`, set targets in each button action. These layouts accept
-gesture lists or a `buttons` mapping for taps.
+On a `4B2G`, set `group_1_light` and `group_2_light` to assign lights to each
+on/off pair. Each field accepts one `light.*` entity, including an existing
+Home Assistant light group. Assign either pair, both pairs, or configure only
+button actions. Each `4B2G` needs at least one assigned light or one button
+action. For custom actions on `4B` and `4B2G`, choose targets in the action
+lists and use gesture keys or a `buttons` mapping for taps.
 
 ### Shared defaults
 
 Settings under `defaults` apply to every device unless that device supplies a
 replacement value, with the Stop and legacy middle-button exceptions below.
-The optional `type` is device-specific and is not inherited from `defaults`.
+Put `type`, `group_1_light`, and `group_2_light` on individual devices.
 Leave optional settings out to use Pico Link's defaults.
 
 ```yaml
@@ -712,17 +726,19 @@ nothing. See the override example and the existing `buttons` format below.
 
 ### Four-button two-group Picos
 
-The four buttons are shown in physical order from top to bottom.
+The four buttons are shown in physical order from top to bottom. Each pair
+controls its own assigned light or light group.
 
 | Remote | Button | Tap | Hold |
 | --- | --- | --- | --- |
-| 4B2G | Group 1 On | No action | No action |
-| 4B2G | Group 1 Off | No action | No action |
-| 4B2G | Group 2 On | No action | No action |
-| 4B2G | Group 2 Off | No action | No action |
+| 4B2G | Group 1 On | Turn Group 1 light on at 100% | No separate action |
+| 4B2G | Group 1 Off | Turn Group 1 light off | No separate action |
+| 4B2G | Group 2 On | Turn Group 2 light on at 100% | No separate action |
+| 4B2G | Group 2 Off | Turn Group 2 light off | No separate action |
 
-To control a group, assign on and off actions to that pair and choose the
-targets in each action.
+Custom actions can replace a tap or add hold and double-tap behavior. By
+default, each press in a double tap uses the normal tap action. An unassigned
+pair runs only the actions configured for its buttons.
 
 ## Button action overrides
 
@@ -752,7 +768,8 @@ any entity, regardless of the remote's assigned entity group.
 - **Use `default` on a Stop gesture** to select its action list from `defaults`.
 - **Supply an action list** to replace that gesture. An explicit `stop_tap`
   takes precedence over `middle_button`. On `4B` or `4B2G`, an explicit tap
-  key takes precedence over that button's entry in `buttons`.
+  key takes precedence over that button's entry in `buttons`. For `4B2G`, an
+  entry in `buttons` takes precedence over the assigned light's built-in tap.
 - **Supply `[]`** to disable that gesture. An empty hold list also suppresses
   the tap when held past the threshold. Remove the key to restore the default.
 - A custom hold runs **once** when `hold_time_ms` is reached. Releasing the
@@ -951,10 +968,28 @@ pico_link:
             area_id: living_room
 ```
 
-A `4B` or `4B2G` entry needs at least one gesture override or a nonempty
-`buttons` mapping. Put the targets in the actions themselves.
+A `4B` entry needs at least one gesture override or a nonempty `buttons`
+mapping. Put the targets in the actions themselves.
+
+### Example: assign lights to a two-group Pico
+
+```yaml
+pico_link:
+  devices:
+    - name: Two-Group Pico
+      type: 4B2G
+      group_1_light: light.kitchen
+      group_2_light: light.dining_room
+```
+
+The first pair controls `light.kitchen` and the second pair controls
+`light.dining_room`. Each On button sets its light to 100%. Each Off button
+turns its light off. Omit either key to leave that pair unassigned. Add a
+gesture override if you want a different action for an individual button.
 
 ### Example: independent on/off pairs on a two-group Pico
+
+This action-only setup defines the targets inside each button action.
 
 ```yaml
 pico_link:
@@ -1239,8 +1274,9 @@ additional wait for the double-tap window.
 ### `buttons` on 4B
 
 The existing mapping remains valid. Each configured entry must have at least
-one action. Unspecified buttons do nothing. The [two-group example](#example-independent-onoff-pairs-on-a-two-group-pico)
-uses the same mapping with `4B2G` button names.
+one action. Unspecified scene buttons do nothing. The [two-group example](#example-independent-onoff-pairs-on-a-two-group-pico)
+uses the same mapping with `4B2G` button names. When a two-group pair has an
+assigned light, a configured button action replaces that button's built-in tap.
 
 ```yaml
 pico_link:
@@ -1273,15 +1309,16 @@ retaining its existing tap. An explicit `button_1_tap` replaces that tap.
 
 `config_method` belongs at the top of the Pico Link configuration and accepts
 `ui` or `yaml`; see [Choose your configuration method](#choose-your-configuration-method).
-The remaining settings can be placed on a device or under `defaults`, except `type`, which
-is optional and only read from the individual device. Configure a unique name
-or device ID per Pico.
+Set `type`, `group_1_light`, and `group_2_light` on individual devices.
+See [Shared defaults](#shared-defaults) for settings that apply to multiple
+Picos. Configure a unique name or device ID per Pico.
 
 | Setting | Default | Accepted values / purpose |
 | --- | --- | --- |
 | `type` | Auto-detected | Optional per device. Choose `P2B`, `2B`, `2BRL`, `3BRL`, `4B`, or `4B2G`. An explicit value takes precedence. |
 | `name` / `device_id` | One required | Identify the Pico |
 | `lights`, `covers`, `fans`, `media_players`, `switches` | None | Exactly one group for `P2B`, `2B`, `2BRL`, and `3BRL` |
+| `group_1_light`, `group_2_light` | Unassigned | Optional per `4B2G` device. One `light.*` entity per field. Existing light groups are accepted. |
 | `<button>_tap` / `<button>_hold` | Existing behavior | Action list; `[]` disables the gesture |
 | `<button>_double_tap` | Disabled | Action list; enables detection for that button. `[]` consumes double taps without an action |
 | `stop_tap`, `stop_double_tap`, `stop_hold` on a 3BRL | Existing behavior | Action list, `[]` to disable, or `default` for the shared action |
@@ -1294,11 +1331,11 @@ or device ID per Pico.
 | `hold_time_ms` | `400` | `100–2000` ms before a hold is recognized |
 | `double_tap_time_ms` | `300` | `100–2000` ms from first release to second press; used only for buttons with a double-tap key |
 | `step_time_ms` | `650` | `100–2000` ms between built-in brightness/volume ramp commands |
-| `light_on_pct` | `100` | `1–100`, brightness for built-in On taps |
+| `light_on_pct` | `100` | `1–100`, brightness for built-in light On taps on `P2B`, `2B`, `2BRL`, and `3BRL` |
 | `light_low_pct` | `5` | `1–99`, minimum ramp brightness and first upward step from off |
 | `light_step_pct` | `10` | `1–25`, brightness change per step |
-| `light_transition_on` | `0` | `0–300` seconds for built-in On taps |
-| `light_transition_off` | `0` | `0–300` seconds for built-in Off taps |
+| `light_transition_on` | `0` | `0–300` seconds for built-in light On taps on `P2B`, `2B`, `2BRL`, and `3BRL` |
+| `light_transition_off` | `0` | `0–300` seconds for built-in light Off taps on `P2B`, `2B`, `2BRL`, and `3BRL` |
 | `cover_open_pos` | `100` | `1–100`, target position for the built-in opening tap |
 | `cover_step_pct` | `10` | `1–25`, position change per step |
 | `cover_inverted` | `false` | Reverse built-in cover On/Off directions |
@@ -1365,8 +1402,9 @@ the type and restart.
    → Events** and listen for `lutron_caseta_button_event`.
 2. Press and release each button from top to bottom. Check that each position
    reports a distinct `button_type` and sends both `press` and `release`.
-3. Test both configured on/off pairs. Each pair should control the targets
-   in its own actions. If you configured holds or double taps, test those too.
+3. Test each configured pair. With a light assigned, check that On sets its
+   own light to 100% and Off turns it off. Test any custom taps, holds, and
+   double taps you configured.
 
 ### A tap feels slower after adding an override
 

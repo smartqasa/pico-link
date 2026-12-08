@@ -13,6 +13,7 @@ from homeassistant.helpers import device_registry as dr
 
 from .color_cycle import CYCLE_ACTION, resolve_palettes
 from .const import (
+    GROUP_LIGHT_FIELDS,
     PER_BUTTON_PICO_TYPES,
     PICO_TYPE_MAP,
     TWO_GROUP_PICO_BUTTONS,
@@ -110,6 +111,10 @@ class PicoConfig:
     color_cycle_gestures: set[str] = field(default_factory=set)
     color_palettes: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
 
+    # Independent native targets for the two-group Pico.
+    group_1_light: str | None = None
+    group_2_light: str | None = None
+
     def validate(self) -> None:
         """Validate the normalized Pico configuration."""
         if self.type not in VALID_PICO_TYPES:
@@ -129,18 +134,32 @@ class PicoConfig:
 
         active_domains = [name for name, entities in domain_lists.items() if entities]
 
+        has_group_light = bool(self.group_1_light or self.group_2_light)
+        if has_group_light and self.type != "4B2G":
+            raise ValueError(
+                "'group_1_light' and 'group_2_light' are only valid for 4B2G Picos."
+            )
+
         if self.type in PER_BUTTON_PICO_TYPES:
             if active_domains:
+                guidance = (
+                    "Use 'group_1_light', 'group_2_light', or button actions."
+                    if self.type == "4B2G"
+                    else "Use button actions instead."
+                )
                 raise ValueError(
                     f"Pico {self.device_id} ({self.type}) cannot define "
-                    f"entity domains: {', '.join(active_domains)}. "
-                    "Use button actions instead."
+                    f"entity domains: {', '.join(active_domains)}. {guidance}"
                 )
 
-            if not self.buttons and not self.overrides:
+            if not (has_group_light or self.buttons or self.overrides):
+                requirements = (
+                    "at least one group light or button action."
+                    if self.type == "4B2G"
+                    else "a non-empty 'buttons' mapping or button gesture overrides."
+                )
                 raise ValueError(
-                    f"Pico {self.device_id} ({self.type}) must define "
-                    "a non-empty 'buttons' mapping or button gesture overrides."
+                    f"Pico {self.device_id} ({self.type}) must define {requirements}"
                 )
 
             if self.middle_button:
@@ -428,6 +447,15 @@ def _normalize_entities(
     return entities
 
 
+def _normalize_group_light(value: Any, *, key: str) -> str | None:
+    """Validate a single light entity for one On/Off pair."""
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        raise ValueError(f"'{key}' must be a single light entity ID.")
+    return _normalize_entities(value, key=key, domain="light")[0]
+
+
 # ================================================================
 # ACTION VALIDATION
 # ================================================================
@@ -700,6 +728,11 @@ def parse_pico_config(
         if not isinstance(raw_type, str) or not raw_type.strip():
             raise ValueError("'type' must be a non-empty string.")
         device_type = raw_type.strip().upper()
+
+    if any(field in defaults for field in GROUP_LIGHT_FIELDS):
+        raise ValueError(
+            "'group_1_light' and 'group_2_light' must be defined per Pico."
+        )
 
     # Stop gesture defaults, including the legacy tap name, require an opt-in.
     # Device-level keys still go through model and action validation below.
@@ -1021,6 +1054,12 @@ def parse_pico_config(
         overrides=overrides,
         color_cycle_gestures=cycle_gestures,
         color_palettes=palettes,
+        group_1_light=_normalize_group_light(
+            device_raw.get("group_1_light"), key="group_1_light"
+        ),
+        group_2_light=_normalize_group_light(
+            device_raw.get("group_2_light"), key="group_2_light"
+        ),
     )
 
     placeholders = {
@@ -1031,7 +1070,11 @@ def parse_pico_config(
         "switches": pico_config.switches,
     }
     if light_placeholder := placeholder_entity_id(hass):
-        if light_placeholder in pico_config.lights:
+        if light_placeholder in (
+            *pico_config.lights,
+            pico_config.group_1_light,
+            pico_config.group_2_light,
+        ):
             raise ValueError(
                 "Assign real lights in Remote & targets. "
                 "Pico Link placeholder belongs only in action targets."
