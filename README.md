@@ -17,8 +17,7 @@ The separate **Lutron** integration uses a different event format.
 1. [Open Pico Link in Home Assistant Marketplace](https://my.home-assistant.io/redirect/marketplace_repository/?owner=smartqasa&repository=pico-link&category=integration).
    If you need to add it manually, open **Custom repositories**, enter
    `https://github.com/smartqasa/pico-link`, and choose **Integration**.
-2. Select **Pico Link → Install**. If you use HACS instead, add the same
-   repository under **Custom repositories** and choose **Download**.
+2. Select **Pico Link → Install**.
 3. Restart Home Assistant and refresh your browser.
 
 [Manual installation and requirements](docs/guide.md#manual-installation)
