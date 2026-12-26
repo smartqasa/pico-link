@@ -1,7 +1,7 @@
 {
   "domain": "pico_link",
   "name": "Pico Link",
-  "after_dependencies": ["frontend"],
+  "after_dependencies": ["frontend", "http"],
   "codeowners": ["@smartqasa"],
   "config_flow": true,
   "dependencies": ["lutron_caseta"],

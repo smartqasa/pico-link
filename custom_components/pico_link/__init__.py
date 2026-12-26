@@ -21,6 +21,12 @@ from .ui_config import entry_config, validate_document
 
 _LOGGER = logging.getLogger(__name__)
 
+# Validate the YAML envelope only. Setup resolves UI ownership before parsing
+# individual remotes, so one invalid device cannot disable the others.
+CONFIG_SCHEMA = vol.Schema(
+    {vol.Optional(DOMAIN): vol.Any(None, dict)}, extra=vol.ALLOW_EXTRA
+)
+
 
 async def async_setup(
     hass: HomeAssistant,

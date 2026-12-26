@@ -1,7 +1,23 @@
 """Exercise real startup, event filtering, independent remotes and shutdown."""
 
 import pytest
+import voluptuous as vol
 from homeassistant.setup import async_setup_component
+
+from custom_components.pico_link import CONFIG_SCHEMA
+
+
+def test_config_schema_preserves_optional_yaml_and_independent_device_validation():
+    for config in (
+        {},
+        {"pico_link": None},
+        {"pico_link": {"config_method": "ui"}, "other": {"keep": True}},
+        {"pico_link": {"devices": [None, {"device_id": "pico"}]}},
+    ):
+        assert CONFIG_SCHEMA(config) == config
+
+    with pytest.raises(vol.Invalid):
+        CONFIG_SCHEMA({"pico_link": []})
 
 
 async def test_invalid_and_duplicate_entries_do_not_disable_valid_remotes(pico, caplog):
