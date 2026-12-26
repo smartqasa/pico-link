@@ -1,4 +1,6 @@
 # Home Assistant 2026.4.0, the supported minimum.
 pytest-homeassistant-custom-component==0.13.321
+# Match this HA release's Bluetooth test fixtures (recover_adapter).
+habluetooth==5.11.1
 pytest-cov==7.0.0
 ruff==0.16.6
