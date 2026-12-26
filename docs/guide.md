@@ -7,7 +7,7 @@
 Use Home Assistant 2026.4.0 or later and a Pico paired through **Lutron Caséta**.
 The remote must send both press and release events named `lutron_caseta_button_event`.
 
-Follow the [Marketplace or HACS instructions](../README.md#install-pico-link)
+Follow the [Marketplace instructions](../README.md#install-pico-link)
 or install the files manually below. Choose one installation method.
 
 ### Manual installation
