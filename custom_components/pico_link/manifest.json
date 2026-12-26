@@ -1,14 +1,13 @@
 {
-  "name": "Pico Link",
   "domain": "pico_link",
-  "version": "1.1.0",
-  "config_flow": true,
-  "documentation": "https://github.com/smartqasa/pico-link",
-  "issue_tracker": "https://github.com/smartqasa/pico-link/issues",
-  "codeowners": ["@smartqasa"],
-  "iot_class": "local_push",
-  "quality_scale": "internal",
-  "dependencies": ["lutron_caseta"],
+  "name": "Pico Link",
   "after_dependencies": ["frontend"],
-  "requirements": []
+  "codeowners": ["@smartqasa"],
+  "config_flow": true,
+  "dependencies": ["lutron_caseta"],
+  "documentation": "https://github.com/smartqasa/pico-link",
+  "iot_class": "local_push",
+  "issue_tracker": "https://github.com/smartqasa/pico-link/issues",
+  "requirements": [],
+  "version": "1.1.1"
 }
