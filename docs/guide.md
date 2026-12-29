@@ -204,9 +204,11 @@ replaced. If a Pico's light assignment changes, the action follows that change.
 Pico Link provides this entity itself; no helper or other custom integration is
 needed. It exposes broad light controls for editing, but the actual lights must
 support the requested features. Effect names depend on those lights. The
-placeholder is not a real lamp, should not be assigned a room or included in
-light groups, and cannot be operated directly. Save and test with the physical
-Pico: **Run action** has no triggering remote to supply the light assignment.
+placeholder stays off and ignores direct on and off commands. When a script
+targets all lights, the other lights respond and the script can continue.
+Keep the placeholder out of rooms and light groups. Save your changes and test
+with the physical Pico because **Run action** has no triggering remote to
+supply the light assignment.
 
 Picos using this placeholder must have lights assigned. Use explicit action
 targets for four-button scene and two-group Picos. Existing `lights`
