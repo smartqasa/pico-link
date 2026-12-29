@@ -14,9 +14,10 @@ it appears under **Settings → Devices & services → Lutron Caséta**. Pico Li
 uses the press and release events from [Lutron Caséta](https://www.home-assistant.io/integrations/lutron_caseta/).
 The separate **Lutron** integration uses a different event format.
 
-1. [Open Pico Link in Home Assistant Marketplace](https://my.home-assistant.io/redirect/marketplace_repository/?owner=smartqasa&repository=pico-link&category=integration).
-   If you need to add it manually, open **Custom repositories**, enter
-   `https://github.com/smartqasa/pico-link`, and choose **Integration**.
+1. In Home Assistant, go to **Settings → Marketplace** and search for **Pico Link**.
+   If it doesn't appear, [open Pico Link directly](https://my.home-assistant.io/redirect/marketplace_repository/?owner=smartqasa&repository=pico-link&category=integration)
+   or select **Add from link**, enter `https://github.com/smartqasa/pico-link`,
+   and select **Add**.
 2. Select **Pico Link → Install**.
 3. Restart Home Assistant and refresh your browser.
 

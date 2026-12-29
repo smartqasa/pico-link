@@ -1,7 +1,6 @@
 """A picker-visible placeholder, never a proxy for a real light service call."""
 
 from homeassistant.components.light import ColorMode, LightEntity, LightEntityFeature
-from homeassistant.exceptions import ServiceValidationError
 
 from .placeholder import NAME, UNIQUE_ID
 
@@ -40,11 +39,12 @@ class PicoLinkPlaceholder(LightEntity):
     # Effect names depend on the eventual real lights. Do not invent presets.
     _attr_effect_list = []
 
-    async def async_turn_on(self, **kwargs):
-        raise ServiceValidationError(
-            "Pico Link placeholder requires a triggering Pico. "
-            "Use it in a Pico Link button action and test with the remote."
-        )
+    # Home Assistant includes this entity when a script targets all lights.
+    # Only Pico button actions resolve the placeholder to real lights.
+    async def async_turn_on(self, **kwargs) -> None:
+        """Ignore turn-on calls without interrupting the calling script."""
+        return
 
-    async def async_turn_off(self, **kwargs):
-        await self.async_turn_on(**kwargs)
+    async def async_turn_off(self, **kwargs) -> None:
+        """Ignore turn-off calls without interrupting the calling script."""
+        return

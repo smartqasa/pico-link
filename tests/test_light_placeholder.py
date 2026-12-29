@@ -3,14 +3,18 @@
 from copy import deepcopy
 
 import pytest
-from homeassistant.components.light import ColorMode, LightEntityFeature
-from homeassistant.exceptions import ServiceValidationError
+from homeassistant.components.light import ColorMode, LightEntity, LightEntityFeature
+from homeassistant.core import Context
+from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.script import Script
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
     MockModule,
+    async_mock_service,
     mock_integration,
+    setup_test_component_platform,
 )
 
 from custom_components.pico_link.config import parse_pico_config
@@ -48,11 +52,61 @@ async def test_real_light_capabilities_and_direct_use(hass, enable_custom_integr
         ("turn_on", {"rgb_color": [0, 0, 255]}),
         ("turn_off", {}),
     ]:
-        with pytest.raises(ServiceValidationError, match="triggering Pico"):
-            await hass.services.async_call(
-                "light", service, {"entity_id": entity_id, **data}, blocking=True
-            )
-    assert hass.states.get(entity_id).state == "off"
+        await hass.services.async_call(
+            "light", service, {"entity_id": entity_id, **data}, blocking=True
+        )
+        assert hass.states.get(entity_id).state == "off"
+
+
+@pytest.mark.parametrize(
+    ("service", "initial", "expected"),
+    [("turn_on", "off", "on"), ("turn_off", "on", "off")],
+)
+async def test_all_lights_script_continues_past_placeholder(
+    hass, enable_custom_integrations, service, initial, expected
+):
+    """An all-lights action must switch the other lamp and let the next step run."""
+
+    class DeskLamp(LightEntity):
+        _attr_name = "Desk"
+        _attr_should_poll = False
+        _attr_is_on = initial == "on"
+        _attr_color_mode = ColorMode.ONOFF
+        _attr_supported_color_modes = {ColorMode.ONOFF}
+
+        async def async_turn_on(self, **kwargs):
+            self._attr_is_on = True
+            self.async_write_ha_state()
+
+        async def async_turn_off(self, **kwargs):
+            self._attr_is_on = False
+            self.async_write_ha_state()
+
+    # Keep Home Assistant's light service handlers so it selects both entities.
+    mock_integration(hass, MockModule("lutron_caseta"))
+    mock_integration(hass, MockModule("test"))
+    lamp = DeskLamp()
+    setup_test_component_platform(hass, "light", [lamp])
+    assert await async_setup_component(hass, "light", {"light": [{"platform": "test"}]})
+    assert await async_setup_component(hass, DOMAIN, {})
+    await hass.async_block_till_done()
+    placeholder = placeholder_entity_id(hass)
+    assert hass.states.get(placeholder).state == "off"
+    assert hass.states.get(lamp.entity_id).state == initial
+
+    follow_up = async_mock_service(hass, "test", "follow_up")
+    sequence = cv.SCRIPT_SCHEMA(
+        [
+            {"action": f"light.{service}", "target": {"entity_id": "all"}},
+            {"action": "test.follow_up"},
+        ]
+    )
+    script = Script(hass, sequence, "All lights", "script")
+    await script.async_run(context=Context())
+
+    assert hass.states.get(lamp.entity_id).state == expected
+    assert hass.states.get(placeholder).state == "off"
+    assert len(follow_up) == 1
 
 
 async def test_registry_reuses_existing_identity_and_respects_collision(
