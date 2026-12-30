@@ -1,5 +1,11 @@
 # Pico Link
 
+<!-- ha-marketplace:exclude-start -->
+
+[![HACS Default](https://img.shields.io/badge/HACS-Default-41BDF5.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=smartqasa&repository=pico-link&category=integration)
+
+<!-- ha-marketplace:exclude-end -->
+
 Use a Lutron Pico remote to control Home Assistant lights, shades, fans,
 speakers, and switches. Start with the built-in button actions, then change
 one gesture at a time. For example, a tap on **On** can turn on the kitchen
@@ -9,25 +15,37 @@ lights and a double tap can set the whole room for dinner.
 
 ## Install Pico Link
 
-**Before you start**, pair your remote with a Lutron bridge and check that
-it appears under **Settings → Devices & services → Lutron Caséta**. Pico Link
-uses the press and release events from [Lutron Caséta](https://www.home-assistant.io/integrations/lutron_caseta/).
+Pico Link requires **Home Assistant 2026.4.0 or later**. Pair your Pico with
+a Lutron bridge and check that it appears under
+**Settings → Devices & services → Lutron Caséta**. Pico Link uses the press
+and release events from [Lutron Caséta](https://www.home-assistant.io/integrations/lutron_caseta/).
 The separate **Lutron** integration uses a different event format.
 
-1. In Home Assistant, go to **Settings → Marketplace** and search for **Pico Link**.
-   If it doesn't appear, [open Pico Link directly](https://my.home-assistant.io/redirect/marketplace_repository/?owner=smartqasa&repository=pico-link&category=integration)
-   or select **Add from link**, enter `https://github.com/smartqasa/pico-link`,
-   and select **Add**.
-2. Select **Pico Link → Install**.
-3. Restart Home Assistant and refresh your browser.
+<!-- ha-marketplace:exclude-start -->
+
+[Open Pico Link in Home Assistant](https://my.home-assistant.io/redirect/hacs_repository/?owner=smartqasa&repository=pico-link&category=integration)
+or find it in the default catalog for your version. No custom repository is needed.
+
+- **Home Assistant 2026.11 or later** — As an administrator, go to
+  **Settings → Marketplace**, search for **Pico Link**, and select **Install**.
+  Confirm the installation. If prompted, restart Home Assistant and refresh your browser.
+- **Home Assistant 2026.4–2026.10** — Open **HACS** in the sidebar, search for
+  **Pico Link**, and select **Download**. Confirm the download, then restart
+  Home Assistant and refresh your browser.
 
 [Manual installation and requirements](docs/guide.md#manual-installation)
+
+<!-- ha-marketplace:exclude-end -->
+
+**Already installed from a custom repository?** The Marketplace recognizes
+Pico Link automatically. You don't need to reinstall or reconfigure it.
 
 ## Choose your configuration method
 
 Use one method for all your Picos.
 
-- **Visual editor** — As an administrator, go to **Settings → Devices & services → Add integration → Pico Link**.
+- **Visual editor** — If setup doesn't open automatically, go to
+  **Settings → Devices & services → Add integration → Pico Link** as an administrator.
   Choose **UI** and finish setup. Open **Pico Link** in the sidebar or
   select **Configure** on the integration.
 - **YAML** — Follow the [YAML setup](docs/guide.md#yaml-setup) and restart
